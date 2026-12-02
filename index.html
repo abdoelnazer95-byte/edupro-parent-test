@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>بوابة إدارة المركز — EduPro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700;800&family=Tajawal:wght@400;500;700&family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#F6F0E4; --surface:#FFFFFF; --surface-2:#FBF6EC; --border:#E3D7BE;
+    --fg:#2A1A14; --muted:#7A6A57;
+    --accent:#6B1E2A; --accent-strong:#511420; --accent-ink:#FFFFFF; --accent-soft:#F3E2E0;
+    --gold:#C9A24B; --gold-ink:#3A2B0E; --gold-soft:#F6ECD4;
+    --good:#15803D; --warn:#B45309; --critical:#B42318; --critical-soft:#FBE7E6;
+    --shadow: 0 8px 24px -12px rgba(42,26,20,.25);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#1B1310; --surface:#241A15; --surface-2:#2C201A; --border:#3C2C22;
+      --fg:#F3E9DE; --muted:#B9A48D;
+      --accent:#D98A93; --accent-strong:#E8A7AE; --accent-ink:#2A1114; --accent-soft:#3A2024;
+      --gold:#E3BE70; --gold-ink:#2A2109; --gold-soft:#3A2F17;
+      --good:#4ADE80; --warn:#FBBF24; --critical:#F87171; --critical-soft:#3A1E1C;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#1B1310; --surface:#241A15; --surface-2:#2C201A; --border:#3C2C22;
+    --fg:#F3E9DE; --muted:#B9A48D;
+    --accent:#D98A93; --accent-strong:#E8A7AE; --accent-ink:#2A1114; --accent-soft:#3A2024;
+    --gold:#E3BE70; --gold-ink:#2A2109; --gold-soft:#3A2F17;
+    --good:#4ADE80; --warn:#FBBF24; --critical:#F87171; --critical-soft:#3A1E1C;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:'Tajawal',sans-serif;}
+  h1,h2,h3,.font-display{font-family:'Aref Ruqaa',serif;}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 16px 48px;}
+  header.top{background:var(--accent);color:var(--accent-ink);padding:20px 16px;}
+  header.top .inner{max-width:1000px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  header.top h1{margin:0;font-size:24px;}
+  .badge{background:var(--gold);color:var(--gold-ink);padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;}
+  nav.tabs{display:flex;gap:6px;overflow-x:auto;margin:20px 0;padding-bottom:4px;}
+  nav.tabs button{flex:none;padding:10px 16px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--fg);font-family:'Tajawal';font-weight:700;font-size:14px;cursor:pointer;}
+  nav.tabs button.active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:var(--shadow);margin-bottom:16px;}
+  .grid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;}
+  .stat{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--gold);border-radius:12px;padding:14px;}
+  .stat .num{font-size:28px;font-weight:800;font-family:'Aref Ruqaa';}
+  .stat .lbl{font-size:12px;color:var(--muted);}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;}
+  input,select,textarea{width:100%;padding:9px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--fg);font-family:'Tajawal';font-size:14px;}
+  .row{display:grid;gap:10px;margin-bottom:10px;}
+  .row.cols-2{grid-template-columns:1fr 1fr;}
+  .row.cols-3{grid-template-columns:1fr 1fr 1fr;}
+  @media(max-width:560px){.row.cols-2,.row.cols-3{grid-template-columns:1fr;}}
+  button.btn{padding:10px 16px;border-radius:10px;border:none;background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer;font-family:'Tajawal';}
+  button.btn.gold{background:var(--gold);color:var(--gold-ink);}
+  button.btn.sm{padding:6px 10px;font-size:12px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--border);}
+  th{color:var(--muted);font-weight:700;font-size:12px;}
+  .pill{padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;display:inline-block;}
+  .pill.good{background:var(--good);color:#fff;}
+  .pill.warn{background:var(--warn);color:#fff;}
+  .pill.bad{background:var(--critical);color:#fff;}
+  .muted{color:var(--muted);font-size:13px;}
+  .hidden{display:none !important;}
+  #loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+  #loginScreen .card{max-width:380px;width:100%;text-align:center;}
+  .errorBox{background:var(--critical-soft);color:var(--critical);border-radius:10px;padding:10px;font-size:13px;margin-top:10px;}
+  .subtab{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
+  .subtab button{padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--fg);font-size:12px;cursor:pointer;}
+  .subtab button.active{background:var(--gold);color:var(--gold-ink);border-color:var(--gold);}
+
+  /* ===== Per-center brand: عمر افندي (CTR_002). Applies only when the center matches; other centers keep the default theme. ===== */
+  :root.brand-omar{
+    --bg:#F7F4EC; --surface:#FFFFFF; --surface-2:#FBF8F1; --border:#E5DDC9;
+    --fg:#141414; --muted:#6B6455;
+    --accent:#111111; --accent-strong:#000000; --accent-ink:#FFFFFF; --accent-soft:#EFE9DA;
+    --gold:#C9A227; --gold-ink:#171204; --gold-soft:#F6ECD0;
+    --shadow: 0 8px 24px -12px rgba(0,0,0,.30);
+  }
+  @media (prefers-color-scheme: dark){
+    :root.brand-omar:not([data-theme="light"]){
+      --bg:#0B0B0C; --surface:#151517; --surface-2:#1B1B1E; --border:#2C2C30;
+      --fg:#F4EFE2; --muted:#A99F87;
+      --accent:#D9B45E; --accent-strong:#EFCD82; --accent-ink:#12100A; --accent-soft:#2A2418;
+      --gold:#D9B45E; --gold-ink:#12100A; --gold-soft:#2A2418;
+    }
+  }
+  :root.brand-omar[data-theme="dark"]{
+    --bg:#0B0B0C; --surface:#151517; --surface-2:#1B1B1E; --border:#2C2C30;
+    --fg:#F4EFE2; --muted:#A99F87;
+    --accent:#D9B45E; --accent-strong:#EFCD82; --accent-ink:#12100A; --accent-soft:#2A2418;
+    --gold:#D9B45E; --gold-ink:#12100A; --gold-soft:#2A2418;
+  }
+  .brand-omar header.top{background:#0B0B0C;color:#fff;padding:10px 16px;border-bottom:3px solid #C9A227;box-shadow:0 6px 18px -10px rgba(0,0,0,.8);}
+  .brand-omar .brand-logo{display:block;height:70px;width:auto;}
+  .brand-omar header.top h1{font-size:0;line-height:0;}
+  @media(max-width:560px){ .card{overflow-x:auto;-webkit-overflow-scrolling:touch;} .card table{min-width:540px;} }
+  /* خط Cairo لمركز عمر افندي فقط (الشعار يحتفظ بخطه) */
+  :root.brand-omar body, :root.brand-omar h1, :root.brand-omar h2, :root.brand-omar h3, :root.brand-omar .font-display, :root.brand-omar .stat .num,
+  :root.brand-omar button, :root.brand-omar input, :root.brand-omar select, :root.brand-omar textarea, :root.brand-omar table, :root.brand-omar label{font-family:'Cairo','Tajawal',sans-serif !important;}
+  :root.brand-omar h2, :root.brand-omar h3{font-weight:800;}
+  /* لمسة 3D: عنوان بارز بحرف أسود وحافة ذهبية */
+  :root.brand-omar h2, :root.brand-omar h3, :root.brand-omar .font-display{
+    color:#141414;
+    text-shadow:0 1px 0 #EAD08A, 0 2px 0 #C9A227, 0 3px 0 #8A6A18, 0 5px 9px rgba(0,0,0,.22);
+  }
+  :root.brand-omar .stat .num{
+    background:linear-gradient(180deg,#F1DCA4 0%,#D9B45E 45%,#A8822A 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 2px 1px rgba(0,0,0,.35));
+  }
+  :root.brand-omar .brand-logo{filter:drop-shadow(0 3px 2px rgba(0,0,0,.6)) drop-shadow(0 6px 14px rgba(201,162,39,.18));}
+  :root.brand-omar nav.tabs button.active{
+    background:#0B0B0C;color:#F6E3A8;border-color:#0B0B0C;
+    text-shadow:0 1px 0 rgba(0,0,0,.9), 0 0 10px rgba(201,162,39,.35);
+  }
+  @media (prefers-color-scheme: dark){
+    :root.brand-omar:not([data-theme="light"]) h2, :root.brand-omar:not([data-theme="light"]) h3,
+    :root.brand-omar:not([data-theme="light"]) .font-display{
+      color:#F6EFDE; text-shadow:0 1px 0 #8A6A18, 0 2px 0 #C9A227, 0 6px 14px rgba(0,0,0,.7);
+    }
+  }
+  :root.brand-omar[data-theme="dark"] h2, :root.brand-omar[data-theme="dark"] h3,
+  :root.brand-omar[data-theme="dark"] .font-display{
+    color:#F6EFDE; text-shadow:0 1px 0 #8A6A18, 0 2px 0 #C9A227, 0 6px 14px rgba(0,0,0,.7);
+  }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="card">
+    <h1 class="font-display">EduPro</h1>
+    <p class="muted">نسخة تجريبية للروابط الخاصة بأولياء الأمور</p>
+    <div id="loginError" class="errorBox hidden"></div>
+  </div>
+</div>
+
+<div id="appScreen" class="hidden">
+  <header class="top">
+    <div class="inner">
+      <h1 id="centerName" class="font-display"></h1>
+      <span class="badge" id="centerPlanBadge"></span>
+    </div>
+  </header>
+  <div class="wrap">
+    <nav class="tabs" id="mainTabs">
+      <button data-tab="overview" class="active">نظرة عامة</button>
+      <button data-tab="students">الطلاب</button>
+      <button data-tab="attendance">الحضور</button>
+      <button data-tab="evaluations">التقييمات</button>
+      <button data-tab="dues">المستحقات</button>
+      <button data-tab="settings">الإعدادات</button>
+    </nav>
+
+    <section id="tab-overview"></section>
+    <section id="tab-students" class="hidden"></section>
+    <section id="tab-attendance" class="hidden"></section>
+    <section id="tab-evaluations" class="hidden"></section>
+    <section id="tab-dues" class="hidden"></section>
+    <section id="tab-settings" class="hidden"></section>
+  </div>
+</div>
+
+<div id="parentScreen" class="hidden">
+  <header class="top">
+    <div class="inner">
+      <h1 class="font-display" id="pvCenter"></h1>
+      <span class="badge">بوابة ولي الأمر</span>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="card">
+      <h3 id="pvStudent"></h3>
+      <p class="muted" id="pvStage"></p>
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>المادة</th><th>الشهر</th><th>أسبوع 1</th><th>أسبوع 2</th><th>أسبوع 3</th><th>أسبوع 4</th><th>الإجمالي</th></tr></thead>
+        <tbody id="pvRows"></tbody>
+      </table>
+      </div>
+      <p class="muted" style="margin-top:12px;">الصفحة دي بتعرض تقييمات الطالب ده بس. لأي استفسار، تواصل مع المركز.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// الشهر قد يرجع من Sheets كتاريخ ISO — نعرضه دائمًا كـ yyyy-MM
+function monthStr_(v){ return String(v || '').slice(0, 7); }
+const API_URL = 'https://script.google.com/macros/s/AKfycbySD79FBmgVl5lL_zzcuj_huadNkMfelIqpjKu8rLQOsArh8me6_H5eG6U6ZRfixUuG/exec';
+
+let STATE = { code:'', data:null };
+const BRANDS = {
+  'CTR_002': { cls:'brand-omar', logo: "<svg class=\"brand-logo\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"60 0 280 166\" height=\"52\" role=\"img\" aria-label=\"\u0639\u0645\u0631 \u0627\u0641\u0646\u062f\u064a\">\n\n<g transform=\"translate(196 30) rotate(-5 0 40)\">\n  <path d=\"M-38 62 L-29 10 Q0 1 29 10 L38 62 Q0 71 -38 62Z\" fill=\"#C9A227\"/>\n  <path d=\"M-38 62 L-36 50 Q0 59 36 50 L38 62 Q0 71 -38 62Z\" fill=\"#8A6A18\"/>\n  <ellipse cx=\"0\" cy=\"10\" rx=\"29\" ry=\"5.5\" fill=\"#A98420\"/>\n  <path d=\"M-33 40 Q0 48 33 40\" fill=\"none\" stroke=\"#F0DFA8\" stroke-width=\"2\" opacity=\".9\"/>\n  <path d=\"M0 10 Q30 8 42 30 Q46 42 44 56\" fill=\"none\" stroke=\"#F5E9C8\" stroke-width=\"2.2\" stroke-linecap=\"round\"/>\n  <path d=\"M44 54 L39 76 M44 54 L42 78 M44 54 L44 79 M44 54 L46 78 M44 54 L49 76\" stroke=\"#F5E9C8\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n  <circle cx=\"44\" cy=\"54\" r=\"3.4\" fill=\"#F5E9C8\"/>\n</g>\n<defs><linearGradient id=\"omarGold\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#F8E9BC\"/><stop offset=\".45\" stop-color=\"#DFBB6A\"/><stop offset=\"1\" stop-color=\"#A57F26\"/></linearGradient></defs><text x=\"200\" y=\"140\" text-anchor=\"middle\" font-family=\"'Aref Ruqaa','Noto Kufi Arabic','Noto Naskh Arabic',serif\" font-weight=\"800\" font-size=\"66\" fill=\"#5C4712\" transform=\"translate(0 4)\" opacity=\".9\">\u0639\u0645\u0631 \u0627\u0641\u0646\u062f\u064a</text><text x=\"200\" y=\"140\" text-anchor=\"middle\" font-family=\"'Aref Ruqaa','Noto Kufi Arabic','Noto Naskh Arabic',serif\" font-weight=\"800\" font-size=\"66\" fill=\"url(#omarGold)\">\u0639\u0645\u0631 \u0627\u0641\u0646\u062f\u064a</text>\n<rect x=\"132\" y=\"154\" width=\"136\" height=\"3\" rx=\"1.5\" fill=\"#C9A227\"/>\n\n</svg>", chart:'#111111' }
+};
+function applyBrand(){
+  const code = (STATE.code||'').toUpperCase();
+  const b = BRANDS[code];
+  const root = document.documentElement;
+  Object.values(BRANDS).forEach(x=>root.classList.remove(x.cls));
+  const h1 = document.getElementById('centerName');
+  if(b){
+    root.classList.add(b.cls);
+    h1.innerHTML = b.logo;
+    h1.setAttribute('aria-label', STATE.data.center.name);
+    window.BRAND_CHART = b.chart;
+  } else { window.BRAND_CHART = null; }
+}
+
+
+function apiGet(params){
+  const qs = new URLSearchParams(params).toString();
+  return fetch(`${API_URL}?${qs}`).then(r=>r.json());
+}
+function apiPost(payload){
+  return fetch(API_URL, {
+    method:'POST',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify(payload)
+  }).then(r=>r.json());
+}
+
+function monthKey(d){
+  d = d || new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+}
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
+async function boot(){
+  const hash = decodeURIComponent(window.location.hash.slice(1) || '');
+  if(hash.indexOf('p=') === 0){
+    return parentBoot(hash.slice(2).trim());
+  }
+  const code = hash;
+  if(!code){
+    showLoginError('مفقود كود المركز من الرابط.');
+    return;
+  }
+  STATE.code = code;
+  try{
+    const res = await apiGet({ code });
+    if(res.status !== 'ok'){
+      showLoginError(res.message || 'حدث خطأ');
+      return;
+    }
+    STATE.data = res.result;
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('appScreen').classList.remove('hidden');
+    document.getElementById('centerName').textContent = STATE.data.center.name;
+    applyBrand();
+    document.getElementById('centerPlanBadge').textContent = STATE.data.center.plan + ' • ' + STATE.data.center.status;
+    renderAll();
+  }catch(err){
+    showLoginError('تعذر الاتصال بالسيرفر: ' + err.message);
+  }
+}
+function showLoginError(msg){
+  const box = document.getElementById('loginError');
+  box.textContent = msg;
+  box.classList.remove('hidden');
+}
+
+async function refreshData(){
+  const res = await apiGet({ code: STATE.code });
+  if(res.status === 'ok') STATE.data = res.result;
+  renderAll();
+}
+
+function renderAll(){
+  renderOverview();
+  renderStudents();
+  renderAttendance();
+  renderEvaluations();
+  renderDues();
+  renderSettings();
+}
+
+
+// ============== إضافة طلاب بالجملة ==============
+const BULK = { rows: [] };
+function bkDigits(s){ return String(s==null?'':s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); }
+function bkAr(s){ return String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim().toLowerCase(); }
+function bkPhone(raw){
+  let d = bkDigits(raw).replace(/[^\d]/g,'');
+  if(!d) return { value:'', valid:true, empty:true };
+  if(d.indexOf('0020')===0) d = d.slice(4);
+  else if(d.indexOf('20')===0 && d.length===12) d = d.slice(2);
+  if(d.length===10 && d[0]==='1') d = '0'+d;
+  return { value:d, valid:/^01[0125]\d{8}$/.test(d), empty:false };
+}
+function bkEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function bkParse(text){
+  const d = STATE.data;
+  const stages = d.stages.map(s=>s['اسم المرحلة']), subjects = d.subjects.map(s=>s['اسم المادة']);
+  const defStage = (document.getElementById('bulkDefStage')||{}).value || '';
+  const out = [];
+  String(text||'').split(/\r?\n/).forEach(line=>{
+    line = line.trim(); if(!line) return;
+    const dl = bkDigits(line);
+    const m = dl.match(/\+?\d[\d\s\-]{3,}\d/);
+    let phoneRaw = '', rest = line;
+    if(m){ phoneRaw = m[0]; rest = dl.replace(m[0],'|'); }
+    else if(/اسم|name/i.test(line)) return;                    // سطر عناوين
+    const parts = rest.split(/\t|,|،|;|\||\s[-–—]\s/).map(x=>x.trim()).filter(Boolean);
+    if(!parts.length) return;
+    if(m && /اسم/.test(parts.join(' ')) && /هاتف|تليفون|موبايل|phone/i.test(line) && !/\d{8}/.test(dl.replace(m[0],''))) return;
+    let name = '', stage = '', subject = '', extra = [];
+    parts.forEach(p=>{
+      const sg = stages.find(x=>bkAr(x)===bkAr(p)); const sb = subjects.find(x=>bkAr(x)===bkAr(p));
+      if(sg && !stage) stage = sg; else if(sb && !subject) subject = sb;
+      else if(!name) name = p; else extra.push(p);
+    });
+    if(extra.length){ const e = extra.join(' '); if(!stage) stage = e; else name = name+' '+e; }
+    out.push({ name, phone: phoneRaw, stage: stage||defStage, subject, skip:false });
+  });
+  return out;
+}
+function bkValidate(rows){
+  const d = STATE.data;
+  const stages = d.stages.map(s=>bkAr(s['اسم المرحلة'])), subjects = d.subjects.map(s=>bkAr(s['اسم المادة']));
+  const seen = {}, inPaste = {};
+  d.students.forEach(s=>{ seen[bkAr(s['اسم الطالب'])+'|'+bkPhone(s['رقم هاتف ولي الأمر']).value] = 1; });
+  rows.forEach(r=>{
+    const p = bkPhone(r.phone); r.norm = p.value; r.state='ok'; r.msg='';
+    if(r.skip){ r.state='skip'; r.msg='متجاهل'; return; }
+    if(!bkAr(r.name)){ r.state='err'; r.msg='الاسم ناقص'; return; }
+    if(!p.valid){ r.state='err'; r.msg='رقم غلط (لازم 11 رقم يبدأ بـ 010/011/012/015)'; return; }
+    if(r.stage && stages.indexOf(bkAr(r.stage))<0){ r.state='err'; r.msg='المرحلة مش موجودة'; return; }
+    if(r.subject && subjects.indexOf(bkAr(r.subject))<0){ r.state='err'; r.msg='المادة مش موجودة'; return; }
+    const k = bkAr(r.name)+'|'+p.value;
+    if(seen[k]){ r.state='dup'; r.msg='مسجل قبل كده، هيتخطى'; return; }
+    if(inPaste[k]){ r.state='dup'; r.msg='مكرر في القايمة، هيتخطى'; return; }
+    inPaste[k]=1;
+    if(p.empty){ r.state='warn'; r.msg='من غير رقم ولي أمر'; }
+    else if(bkDigits(r.phone).replace(/\D/g,'')!==p.value){ r.state='warn'; r.msg='الرقم اتظبط: '+p.value; }
+  });
+}
+function bkRender(){
+  const box = document.getElementById('bulkPreview'); if(!box) return;
+  const rows = BULK.rows;
+  if(!rows.length){ box.innerHTML=''; return; }
+  const d = STATE.data;
+  const stOpt = (v)=>'<option value="">—</option>'+(v&&!d.stages.some(s=>s['اسم المرحلة']===v)?`<option selected value="${bkEsc(v)}">${bkEsc(v)} (مش موجودة)</option>`:'')+d.stages.map(s=>`<option ${s['اسم المرحلة']===v?'selected':''}>${bkEsc(s['اسم المرحلة'])}</option>`).join('');
+  const sbOpt = (v)=>'<option value="">—</option>'+d.subjects.map(s=>`<option ${s['اسم المادة']===v?'selected':''}>${bkEsc(s['اسم المادة'])}</option>`).join('');
+  const cnt = { ok:0, warn:0, dup:0, err:0, skip:0 }; rows.forEach(r=>cnt[r.state]++);
+  const go = cnt.ok+cnt.warn;
+  const pill = (s)=>({ok:'<span class="pill">تمام</span>',warn:'<span class="pill warn">تنبيه</span>',dup:'<span class="pill warn">مكرر</span>',err:'<span class="pill bad">غلط</span>',skip:'<span class="pill">متجاهل</span>'}[s]);
+  box.innerHTML = `
+    <div class="muted" style="margin:10px 0;">${rows.length} سطر: <b>${go}</b> جاهز، ${cnt.dup} مكرر، ${cnt.err} فيه غلط${cnt.skip?`، ${cnt.skip} متجاهل`:''}</div>
+    <div style="display:grid;gap:8px;">${rows.map((r,i)=>`
+      <div class="bkRow ${r.state}" style="border:1px solid var(--line,#444);border-radius:10px;padding:8px;${r.state==='err'?'border-color:var(--critical);':''}${r.skip?'opacity:.5;':''}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+          <span>${pill(r.state)} <span class="muted">${r.msg?bkEsc(r.msg):''}</span></span>
+          <button type="button" class="btn sm" data-bk-skip="${i}">${r.skip?'رجّعه':'شيله'}</button>
+        </div>
+        <div class="row cols-2">
+          <input data-bk="${i}" data-f="name" value="${bkEsc(r.name)}" placeholder="الاسم">
+          <input data-bk="${i}" data-f="phone" value="${bkEsc(r.phone)}" placeholder="رقم ولي الأمر" inputmode="tel">
+        </div>
+        <div class="row cols-2" style="margin-top:6px;">
+          <select data-bk="${i}" data-f="stage">${stOpt(r.stage)}</select>
+          <select data-bk="${i}" data-f="subject">${sbOpt(r.subject)}</select>
+        </div>
+      </div>`).join('')}</div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <button class="btn" type="button" id="bulkGoBtn" ${go?'':'disabled'}>سجّل ${go} طالب</button>
+      <button class="btn" type="button" id="bulkClearBtn" style="background:transparent;border:1px solid var(--line,#666);color:inherit;">مسح</button>
+    </div>
+    <div id="bulkResult"></div>`;
+}
+function initBulkAdd(){
+  const box = document.getElementById('bulkCard'); if(!box) return;
+  BULK.rows = [];
+  document.getElementById('bulkParseBtn').addEventListener('click', ()=>{
+    BULK.rows = bkParse(document.getElementById('bulkText').value);
+    if(BULK.rows.length>300){ BULK.rows = BULK.rows.slice(0,300); }
+    bkValidate(BULK.rows); bkRender();
+    if(!BULK.rows.length) document.getElementById('bulkPreview').innerHTML='<div class="errorBox">مفيش سطور واضحة. اكتب اسم الطالب ورقم ولي الأمر في كل سطر.</div>';
+  });
+  document.getElementById('bulkPreview').addEventListener('change', (e)=>{
+    const t = e.target; if(t.dataset.bk==null) return;
+    BULK.rows[+t.dataset.bk][t.dataset.f] = t.value; bkValidate(BULK.rows);
+    const y = window.scrollY; bkRender(); window.scrollTo(0,y);
+  });
+  document.getElementById('bulkPreview').addEventListener('click', async (e)=>{
+    const sk = e.target.closest('[data-bk-skip]');
+    if(sk){ const r = BULK.rows[+sk.dataset.bkSkip]; r.skip = !r.skip; bkValidate(BULK.rows); bkRender(); return; }
+    if(e.target.id==='bulkClearBtn'){ BULK.rows=[]; document.getElementById('bulkText').value=''; bkRender(); return; }
+    if(e.target.id==='bulkGoBtn'){
+      const btn = e.target; const send = BULK.rows.filter(r=>r.state==='ok'||r.state==='warn');
+      if(!send.length) return;
+      btn.disabled = true; btn.textContent = 'بيسجل...';
+      let res;
+      try{
+        res = await apiPost({ action:'addStudentsBulk', code: STATE.code,
+          students: send.map(r=>({ studentName:r.name.trim(), parentPhone:r.phone, stage:r.stage, subject:r.subject })) });
+      }catch(err){ res = { status:'error', message:'مفيش اتصال، جرب تاني' }; }
+      if(res.status!=='ok'){ btn.disabled=false; btn.textContent='سجّل '+send.length+' طالب';
+        document.getElementById('bulkResult').innerHTML = `<div class="errorBox">${bkEsc(res.message||'حصلت مشكلة')}</div>`; return; }
+      const R = res.result||{}; const a=(R.added||[]).length, s=(R.skipped||[]).length, er=(R.errors||[]).length;
+      BULK.rows=[]; document.getElementById('bulkText').value='';
+      await refreshData();
+      const nb = document.getElementById('bulkPreview');
+      if(nb) nb.innerHTML = `<div class="card" style="margin-top:10px;"><b>تم تسجيل ${a} طالب</b>${s?`<div class="muted">${s} اتخطوا (مسجلين قبل كده)</div>`:''}${er?`<div class="errorBox">${er} ما اتسجلوش: ${(R.errors||[]).map(x=>bkEsc('سطر '+x.row+' - '+x.message)).join('، ')}</div>`:''}</div>`;
+    }
+  });
+}
+
+// ============== تبديل التابات ==============
+document.getElementById('mainTabs').addEventListener('click', (e)=>{
+  const btn = e.target.closest('button[data-tab]');
+  if(!btn) return;
+  document.querySelectorAll('#mainTabs button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  ['overview','students','attendance','evaluations','dues','settings'].forEach(t=>{
+    document.getElementById('tab-'+t).classList.toggle('hidden', t !== btn.dataset.tab);
+  });
+});
+
+// ============== نظرة عامة ==============
+let branchChart = null;
+function renderOverview(){
+  const d = STATE.data;
+  const totalStudents = d.students.length;
+  const unpaidDues = d.dues.filter(x=>x['الحالة']==='غير مدفوع');
+  const unpaidAmount = unpaidDues.reduce((s,x)=>s+Number(x['المبلغ (ج.م)']||0),0);
+  const paidAmount = d.dues.filter(x=>x['الحالة']==='مدفوع').reduce((s,x)=>s+Number(x['المبلغ (ج.م)']||0),0);
+
+  const stageCounts = {};
+  d.students.forEach(s=>{
+    const st = s['المرحلة'] || 'غير محدد';
+    stageCounts[st] = (stageCounts[st]||0)+1;
+  });
+
+  const el = document.getElementById('tab-overview');
+  el.innerHTML = `
+    <div class="grid-stats">
+      <div class="stat"><div class="num">${totalStudents}</div><div class="lbl">إجمالي الطلاب</div></div>
+      <div class="stat"><div class="num">${d.subjects.length}</div><div class="lbl">عدد المواد</div></div>
+      <div class="stat"><div class="num">${unpaidDues.length}</div><div class="lbl">مستحقات غير مدفوعة</div></div>
+      <div class="stat"><div class="num">${unpaidAmount.toLocaleString()} ج.م</div><div class="lbl">المبلغ غير المحصل</div></div>
+    </div>
+    <div class="card">
+      <h3>توزيع الطلاب حسب المرحلة</h3>
+      <canvas id="stageChart" height="140"></canvas>
+    </div>
+  `;
+  const ctx = document.getElementById('stageChart');
+  if(branchChart) branchChart.destroy();
+  branchChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: Object.keys(stageCounts),
+      datasets:[{ label:'عدد الطلاب', data: Object.values(stageCounts), backgroundColor:(window.BRAND_CHART?getComputedStyle(document.documentElement).getPropertyValue('--accent').trim():'#6B1E2A'), borderRadius:4 }]
+    },
+    options:{ plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:true, ticks:{precision:0} } } }
+  });
+}
+
+// ============== الطلاب ==============
+function renderStudents(){
+  const d = STATE.data;
+  const stageOptions = d.stages.map(s=>`<option value="${s['اسم المرحلة']}">${s['اسم المرحلة']}</option>`).join('');
+  const subjectOptions = d.subjects.map(s=>`<option value="${s['اسم المادة']}" data-price="${s['السعر الشهري المقترح (ج.م)']||''}">${s['اسم المادة']}</option>`).join('');
+
+  const rows = d.students.map(s=>{
+    const enrollments = d.enrollments.filter(e=>e['كود الطالب']===s['كود الطالب']);
+    const subjectsList = enrollments.map(e=>`${e['المادة']} (${e['السعر الشهري (ج.م)']} ج.م)`).join('، ') || '—';
+    return `<tr>
+      <td>${s['اسم الطالب']}</td>
+      <td>${s['المرحلة']||'—'}</td>
+      <td>${s['رقم هاتف ولي الأمر']||'—'}</td>
+      <td>${subjectsList}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn sm gold" onclick="openEnroll('${s['كود الطالب']}','${s['اسم الطالب']}')">+ مادة</button>
+        <button class="btn sm" style="background:var(--critical);color:#fff;" onclick="deleteStudent('${s['كود الطالب']}','${s['اسم الطالب']}')">حذف</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  const el = document.getElementById('tab-students');
+  el.innerHTML = `
+    <div class="card">
+      <h3>إضافة طالب جديد</h3>
+      <form id="addStudentForm">
+        <div class="row cols-2">
+          <div><label>اسم الطالب</label><input required id="st_name"></div>
+          <div><label>المرحلة</label><select id="st_stage">${stageOptions}</select></div>
+        </div>
+        <div class="row cols-2">
+          <div><label>اسم ولي الأمر</label><input id="st_parentName"></div>
+          <div><label>رقم هاتف ولي الأمر</label><input id="st_parentPhone"></div>
+        </div>
+        <button class="btn" type="submit">تسجيل الطالب</button>
+      </form>
+    </div>
+    <div class="card" id="bulkCard">
+      <h3>إضافة طلاب بالجملة</h3>
+      <p class="muted">الصق قايمة الطلاب (سطر لكل طالب): الاسم، رقم ولي الأمر، المرحلة، والمادة لو حابب. ينفع تنسخها من إكسل أو واتساب.</p>
+      <textarea id="bulkText" rows="6" placeholder="أحمد محمود - 01012345678 - الصف الأول الإعدادي&#10;مريم خالد، 01112345678، الصف الثاني الإعدادي، العلوم" style="width:100%;"></textarea>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+        <select id="bulkDefStage" style="flex:1;min-width:150px;"><option value="">مرحلة افتراضية (اختياري)</option>${stageOptions}</select>
+        <button class="btn gold" type="button" id="bulkParseBtn">راجع القايمة</button>
+      </div>
+      <div id="bulkPreview"></div>
+    </div>
+    <div class="card">
+      <h3>قائمة الطلاب</h3>
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>الاسم</th><th>المرحلة</th><th>هاتف ولي الأمر</th><th>المواد المشترك بها</th><th></th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="5" class="muted">لا يوجد طلاب بعد</td></tr>'}</tbody>
+      </table>
+      </div>
+    </div>
+    <div class="card hidden" id="enrollBox">
+      <h3 id="enrollTitle">تسجيل مادة</h3>
+      <form id="enrollForm">
+        <input type="hidden" id="en_studentId">
+        <input type="hidden" id="en_studentName">
+        <div class="row cols-2">
+          <div><label>المادة</label><select id="en_subject">${subjectOptions}</select></div>
+          <div><label>السعر الشهري (ج.م)</label><input id="en_price" type="number"></div>
+        </div>
+        <button class="btn gold" type="submit">تأكيد الاشتراك</button>
+      </form>
+    </div>
+  `;
+
+  document.getElementById('addStudentForm').addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    await apiPost({
+      action:'addStudent', code: STATE.code,
+      studentName: document.getElementById('st_name').value,
+      stage: document.getElementById('st_stage').value,
+      parentName: document.getElementById('st_parentName').value,
+      parentPhone: document.getElementById('st_parentPhone').value
+    });
+    e.target.reset();
+    refreshData();
+  });
+
+  initBulkAdd();
+
+  const subjSelect = document.getElementById('en_subject');
+  subjSelect.addEventListener('change', ()=>{
+    const opt = subjSelect.selectedOptions[0];
+    document.getElementById('en_price').value = opt?.dataset.price || '';
+  });
+
+  document.getElementById('enrollForm').addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    await apiPost({
+      action:'enrollStudent', code: STATE.code,
+      studentId: document.getElementById('en_studentId').value,
+      studentName: document.getElementById('en_studentName').value,
+      subject: document.getElementById('en_subject').value,
+      monthlyPrice: document.getElementById('en_price').value
+    });
+    document.getElementById('enrollBox').classList.add('hidden');
+    refreshData();
+  });
+}
+async function deleteStudent(studentId, studentName){
+  const sure = confirm(`متأكد إنك عايز تمسح الطالب "${studentName}"؟\nهيتمسح معاه: اشتراكاته، حضوره، تقييماته، ومستحقاته. الإجراء ده مش قابل للتراجع.`);
+  if(!sure) return;
+  await apiPost({ action:'deleteStudent', code: STATE.code, studentId, studentName });
+  refreshData();
+}
+function openEnroll(studentId, studentName){
+  document.getElementById('enrollBox').classList.remove('hidden');
+  document.getElementById('enrollTitle').textContent = 'تسجيل مادة — ' + studentName;
+  document.getElementById('en_studentId').value = studentId;
+  document.getElementById('en_studentName').value = studentName;
+  document.getElementById('enrollBox').scrollIntoView({behavior:'smooth'});
+}
+
+// ============== الحضور ==============
+function renderAttendance(){
+  const d = STATE.data;
+  const subjectOptions = d.subjects.map(s=>`<option value="${s['اسم المادة']}">${s['اسم المادة']}</option>`).join('');
+  const el = document.getElementById('tab-attendance');
+  el.innerHTML = `
+    <div class="card">
+      <h3>تسجيل حضور</h3>
+      <div class="row cols-2">
+        <div><label>المادة</label><select id="att_subject">${subjectOptions}</select></div>
+        <div><label>التاريخ</label><input id="att_date" type="date" value="${todayStr()}"></div>
+      </div>
+      <div id="att_list"></div>
+      <button class="btn" id="att_submit">حفظ الحضور</button>
+    </div>
+    <div class="card">
+      <h3>آخر سجلات الحضور</h3>
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>الطالب</th><th>المادة</th><th>التاريخ</th><th>الحالة</th></tr></thead>
+        <tbody>${d.attendance.slice(-15).reverse().map(a=>`<tr><td>${a['اسم الطالب']}</td><td>${a['المادة']}</td><td>${a['التاريخ']}</td><td><span class="pill ${a['الحالة']==='حاضر'?'good':'bad'}">${a['الحالة']}</span></td></tr>`).join('') || '<tr><td colspan="4" class="muted">لا يوجد سجلات بعد</td></tr>'}</tbody>
+      </table>
+      </div>
+    </div>
+  `;
+  function renderList(){
+    const subject = document.getElementById('att_subject').value;
+    const enrolled = d.enrollments.filter(e=>e['المادة']===subject);
+    document.getElementById('att_list').innerHTML = enrolled.map(e=>`
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+        <span>${e['اسم الطالب']}</span>
+        <label style="display:flex;align-items:center;gap:6px;width:auto;margin:0;">
+          <input type="checkbox" class="attCheck" data-id="${e['كود الطالب']}" data-name="${e['اسم الطالب']}" checked style="width:auto;">
+          حاضر
+        </label>
+      </div>
+    `).join('') || '<p class="muted">لا يوجد طلاب مشتركين في هذه المادة</p>';
+  }
+  document.getElementById('att_subject').addEventListener('change', renderList);
+  renderList();
+
+  document.getElementById('att_submit').addEventListener('click', async ()=>{
+    const subject = document.getElementById('att_subject').value;
+    const date = document.getElementById('att_date').value;
+    const records = Array.from(document.querySelectorAll('.attCheck')).map(c=>({
+      studentId: c.dataset.id, studentName: c.dataset.name, subject,
+      status: c.checked ? 'حاضر' : 'غائب'
+    }));
+    if(!records.length) return;
+    await apiPost({ action:'recordAttendance', code: STATE.code, date, records });
+    refreshData();
+  });
+}
+
+// ============== التقييمات ==============
+function gradeText(v){
+  if(v === '' || v === null || v === undefined) return '—';
+  const n = Number(v);
+  return Number.isFinite(n) ? String(n) : String(v);
+}
+function renderEvaluations(){
+  const d = STATE.data;
+  const studentOptions = d.students.map(s=>`<option value="${s['كود الطالب']}" data-name="${s['اسم الطالب']}">${s['اسم الطالب']}</option>`).join('');
+  const el = document.getElementById('tab-evaluations');
+  el.innerHTML = `
+    <div class="card">
+      <h3>تسجيل تقييم أسبوعي</h3>
+      <div class="row cols-2">
+        <div><label>الطالب</label><select id="ev_student">${studentOptions}</select></div>
+        <div><label>المادة</label><select id="ev_subject"></select></div>
+      </div>
+      <div class="row cols-3">
+        <div><label>الشهر</label><input id="ev_month" value="${monthKey()}"></div>
+        <div><label>الأسبوع</label>
+          <select id="ev_week"><option value="1">الأسبوع 1</option><option value="2">الأسبوع 2</option><option value="3">الأسبوع 3</option><option value="4">الأسبوع 4</option></select>
+        </div>
+        <div><label>الدرجة</label>
+          <input id="ev_rating" type="number" step="any" inputmode="decimal" placeholder="اكتب الدرجة">
+        </div>
+      </div>
+      <div class="row">
+        <div><label>التقييم الإجمالي للشهر (اختياري)</label>
+          <input id="ev_overall" type="number" step="any" inputmode="decimal" placeholder="اكتب الدرجة">
+        </div>
+      </div>
+      <button class="btn" id="ev_submit">حفظ التقييم</button>
+    </div>
+    <div class="card">
+      <h3>سجل التقييمات</h3>
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>الطالب</th><th>المادة</th><th>الشهر</th><th>أسبوع 1</th><th>أسبوع 2</th><th>أسبوع 3</th><th>أسبوع 4</th><th>الإجمالي</th></tr></thead>
+        <tbody>${d.evaluations.map(ev=>`<tr>
+          <td>${ev['اسم الطالب']}</td><td>${ev['المادة']}</td><td>${monthStr_(ev['الشهر'])}</td>
+          <td>${gradeText(ev['تقييم الأسبوع 1'])}</td><td>${gradeText(ev['تقييم الأسبوع 2'])}</td>
+          <td>${gradeText(ev['تقييم الأسبوع 3'])}</td><td>${gradeText(ev['تقييم الأسبوع 4'])}</td>
+          <td><b>${gradeText(ev['التقييم الإجمالي للشهر'])}</b></td>
+        </tr>`).join('') || '<tr><td colspan="8" class="muted">لا يوجد تقييمات بعد</td></tr>'}</tbody>
+      </table>
+      </div>
+    </div>
+    <div class="card">
+      <h3>تذكير أولياء الأمور (واتساب)</h3>
+      <p class="muted" style="margin-top:-6px;">زرار «رابط التقييمات» بيفتح رسالة واتساب فيها رابط خاص بالطالب: ولي الأمر يفتحه يشوف تقييمات ابنه بس، والرابط ثابت يفتح معاه كل مرة. «تذكير عادي» بيجمع آخر تقييم + المستحقات في رسالة نصية.</p>
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>الطالب</th><th>هاتف ولي الأمر</th><th>آخر تقييم</th><th>مستحق غير مدفوع</th><th></th></tr></thead>
+        <tbody>${d.students.map(s=>{
+          const sid = s['كود الطالب'];
+          const phone = s['رقم هاتف ولي الأمر'];
+          const myEvals = d.evaluations.filter(e=>e['كود الطالب']===sid);
+          const evalSummary = myEvals.map(e=>`${e['المادة']}: ${gradeText(e['التقييم الإجمالي للشهر']||e['تقييم الأسبوع 4']||e['تقييم الأسبوع 3']||e['تقييم الأسبوع 2']||e['تقييم الأسبوع 1'])}`).join('، ') || '—';
+          const unpaid = d.dues.filter(x=>x['كود الطالب']===sid && x['الحالة']==='غير مدفوع');
+          const unpaidAmount = unpaid.reduce((sum,x)=>sum+Number(x['المبلغ (ج.م)']||0),0);
+          return `<tr>
+            <td>${s['اسم الطالب']}</td>
+            <td>${phone || '—'}</td>
+            <td>${evalSummary}</td>
+            <td>${unpaidAmount ? unpaidAmount.toLocaleString()+' ج.م' : '—'}</td>
+            <td>${phone ? `<button class="btn sm gold" onclick="sendParentLink('${sid}')">رابط التقييمات</button> <button class="btn sm" onclick="sendReminder('${sid}')">تذكير عادي</button>` : '<span class="muted" style="font-size:11px;">لا يوجد رقم</span>'}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="5" class="muted">لا يوجد طلاب بعد</td></tr>'}</tbody>
+      </table>
+      </div>
+    </div>
+  `;
+  function refreshSubjects(){
+    const sid = document.getElementById('ev_student').value;
+    const subs = d.enrollments.filter(e=>e['كود الطالب']===sid).map(e=>e['المادة']);
+    document.getElementById('ev_subject').innerHTML = subs.map(s=>`<option value="${s}">${s}</option>`).join('') || '<option value="">لا يوجد مواد</option>';
+  }
+  document.getElementById('ev_student').addEventListener('change', refreshSubjects);
+  refreshSubjects();
+
+  document.getElementById('ev_submit').addEventListener('click', async ()=>{
+    const studentSelect = document.getElementById('ev_student');
+    const studentName = studentSelect.selectedOptions[0]?.dataset.name;
+    const ratingEl = document.getElementById('ev_rating');
+    const overallEl = document.getElementById('ev_overall');
+    const ratingRaw = String(ratingEl.value).trim();
+    if(ratingRaw === ''){ alert('اكتب الدرجة الأول'); ratingEl.focus(); return; }
+    const ratingNum = Number(ratingRaw);
+    if(!Number.isFinite(ratingNum)){ alert('اكتب الدرجة كرقم'); ratingEl.focus(); return; }
+    const overallRaw = String(overallEl.value).trim();
+    if(overallRaw !== ''){
+      const on = Number(overallRaw);
+      if(!Number.isFinite(on)){ alert('اكتب التقييم الإجمالي كرقم'); overallEl.focus(); return; }
+    }
+    await apiPost({
+      action:'recordEvaluation', code: STATE.code,
+      studentId: studentSelect.value, studentName,
+      subject: document.getElementById('ev_subject').value,
+      month: document.getElementById('ev_month').value,
+      week: document.getElementById('ev_week').value,
+      rating: ratingNum,
+      overallRating: overallRaw === '' ? '' : Number(overallRaw)
+    });
+    refreshData();
+  });
+}
+
+// ============== المستحقات ==============
+function renderDues(){
+  const d = STATE.data;
+  const studentOptions = d.students.map(s=>`<option value="${s['كود الطالب']}" data-name="${s['اسم الطالب']}">${s['اسم الطالب']}</option>`).join('');
+  const el = document.getElementById('tab-dues');
+  el.innerHTML = `
+    <div class="card">
+      <h3>إضافة مستحق</h3>
+      <div class="row cols-2">
+        <div><label>الطالب</label><select id="due_student">${studentOptions}</select></div>
+        <div><label>المادة</label><select id="due_subject"></select></div>
+      </div>
+      <div class="row cols-2">
+        <div><label>الوصف/الشهر</label><input id="due_desc" value="${monthKey()}"></div>
+        <div><label>المبلغ (ج.م)</label><input id="due_amount" type="number"></div>
+      </div>
+      <button class="btn" id="due_submit">إضافة</button>
+    </div>
+    <div class="card">
+      <h3>قائمة المستحقات</h3>
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>الطالب</th><th>المادة</th><th>الوصف</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>${d.dues.slice().reverse().map(due=>`<tr>
+          <td>${due['اسم الطالب']}</td><td>${due['المادة']}</td><td>${due['الوصف/الشهر']}</td>
+          <td>${due['المبلغ (ج.م)']} ج.م</td>
+          <td><span class="pill ${due['الحالة']==='مدفوع'?'good':'warn'}">${due['الحالة']}</span></td>
+          <td>${due['الحالة']!=='مدفوع' ? `<button class="btn sm gold" onclick="markPaid('${due['كود المستحق']}')">تسديد</button>` : ''}</td>
+        </tr>`).join('') || '<tr><td colspan="6" class="muted">لا يوجد مستحقات بعد</td></tr>'}</tbody>
+      </table>
+      </div>
+    </div>
+  `;
+  function refreshSubjects(){
+    const sid = document.getElementById('due_student').value;
+    const subs = d.enrollments.filter(e=>e['كود الطالب']===sid);
+    document.getElementById('due_subject').innerHTML = subs.map(e=>`<option value="${e['المادة']}" data-price="${e['السعر الشهري (ج.م)']}">${e['المادة']}</option>`).join('') || '<option value="">لا يوجد مواد</option>';
+    const opt = document.getElementById('due_subject').selectedOptions[0];
+    document.getElementById('due_amount').value = opt?.dataset.price || '';
+  }
+  document.getElementById('due_student').addEventListener('change', refreshSubjects);
+  document.getElementById('due_subject').addEventListener('change', ()=>{
+    const opt = document.getElementById('due_subject').selectedOptions[0];
+    document.getElementById('due_amount').value = opt?.dataset.price || '';
+  });
+  refreshSubjects();
+
+  document.getElementById('due_submit').addEventListener('click', async ()=>{
+    const studentSelect = document.getElementById('due_student');
+    await apiPost({
+      action:'addDue', code: STATE.code,
+      studentId: studentSelect.value,
+      studentName: studentSelect.selectedOptions[0]?.dataset.name,
+      subject: document.getElementById('due_subject').value,
+      description: document.getElementById('due_desc').value,
+      amount: document.getElementById('due_amount').value
+    });
+    refreshData();
+  });
+}
+function toWhatsAppPhone(raw){
+  let p = String(raw || '').replace(/[^\d]/g,'');
+  if(!p) return '';
+  if(p.startsWith('0')) p = '20' + p.slice(1);
+  else if(!p.startsWith('20')) p = '20' + p;
+  return p;
+}
+function sendReminder(studentId){
+  const d = STATE.data;
+  const s = d.students.find(x=>x['كود الطالب']===studentId);
+  if(!s) return;
+  const phone = toWhatsAppPhone(s['رقم هاتف ولي الأمر']);
+  if(!phone){ alert('مفيش رقم هاتف مسجل لولي الأمر'); return; }
+
+  const myEvals = d.evaluations.filter(e=>e['كود الطالب']===studentId);
+  const evalLines = myEvals.map(e=>{
+    const latest = e['التقييم الإجمالي للشهر']||e['تقييم الأسبوع 4']||e['تقييم الأسبوع 3']||e['تقييم الأسبوع 2']||e['تقييم الأسبوع 1'];
+    return `- ${e['المادة']}: ${gradeText(latest)}`;
+  }).join('\n');
+
+  const unpaid = d.dues.filter(x=>x['كود الطالب']===studentId && x['الحالة']==='غير مدفوع');
+  const unpaidAmount = unpaid.reduce((sum,x)=>sum+Number(x['المبلغ (ج.م)']||0),0);
+  const unpaidLines = unpaid.map(x=>`- ${x['الوصف/الشهر']}: ${x['المبلغ (ج.م)']} ج.م`).join('\n');
+
+  let msg = `تحية طيبة لولي أمر الطالب/ة ${s['اسم الطالب']} 🌟\nمن مركز ${d.center.name}\n\n`;
+  if(evalLines) msg += `📊 تقييم الطالب:\n${evalLines}\n\n`;
+  if(unpaidAmount > 0){
+    msg += `💳 يوجد مستحقات غير مدفوعة بإجمالي ${unpaidAmount.toLocaleString()} ج.م:\n${unpaidLines}\n\nبرجاء سرعة السداد.\n\n`;
+  }
+  msg += `شكرًا لحسن تعاونكم 🌹`;
+
+  const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
+async function markPaid(dueId){
+  await apiPost({ action:'markDuePaid', code: STATE.code, dueId });
+  refreshData();
+}
+
+// ============== الإعدادات ==============
+function renderSettings(){
+  const d = STATE.data;
+  const el = document.getElementById('tab-settings');
+  el.innerHTML = `
+    <div class="card">
+      <h3>المراحل الدراسية</h3>
+      <div class="row cols-2">
+        <div><input id="stage_new" placeholder="مثال: الصف الأول الإعدادي"></div>
+        <div><button class="btn" id="stage_add" type="button">إضافة مرحلة</button></div>
+      </div>
+      <ul>${d.stages.map(s=>`<li>${s['اسم المرحلة']}</li>`).join('') || '<li class="muted">لا يوجد مراحل بعد</li>'}</ul>
+    </div>
+    <div class="card">
+      <h3>المواد الدراسية</h3>
+      <div class="row cols-3">
+        <div><input id="subject_new" placeholder="اسم المادة"></div>
+        <div><input id="subject_price" type="number" placeholder="السعر الشهري المقترح"></div>
+        <div><button class="btn" id="subject_add" type="button">إضافة مادة</button></div>
+      </div>
+      <ul>${d.subjects.map(s=>`<li>${s['اسم المادة']} ${s['السعر الشهري المقترح (ج.م)']?('— '+s['السعر الشهري المقترح (ج.م)']+' ج.م'):''}</li>`).join('') || '<li class="muted">لا يوجد مواد بعد</li>'}</ul>
+    </div>
+  `;
+  document.getElementById('stage_add').addEventListener('click', async ()=>{
+    const val = document.getElementById('stage_new').value.trim();
+    if(!val) return;
+    await apiPost({ action:'addStage', code: STATE.code, stageName: val });
+    refreshData();
+  });
+  document.getElementById('subject_add').addEventListener('click', async ()=>{
+    const val = document.getElementById('subject_new').value.trim();
+    if(!val) return;
+    await apiPost({ action:'addSubject', code: STATE.code, subjectName: val, defaultPrice: document.getElementById('subject_price').value });
+    refreshData();
+  });
+}
+
+// ============== بوابة ولي الأمر (رابط طالب واحد) ==============
+async function parentBoot(token){
+  try{
+    const res = await apiGet({ token });
+    if(res.status !== 'ok'){
+      showLoginError(res.message || 'الرابط غير صحيح');
+      return;
+    }
+    const r = res.result;
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('parentScreen').classList.remove('hidden');
+    document.getElementById('pvCenter').textContent = r.centerName;
+    document.getElementById('pvStudent').textContent = 'تقييمات الطالب/ة: ' + r.student.name;
+    document.getElementById('pvStage').textContent = r.student.stage ? ('المرحلة: ' + r.student.stage) : '';
+    document.getElementById('pvRows').innerHTML = r.evaluations.map(ev=>`<tr>
+      <td>${ev['المادة']}</td><td>${monthStr_(ev['الشهر'])}</td>
+      <td>${gradeText(ev['تقييم الأسبوع 1'])}</td><td>${gradeText(ev['تقييم الأسبوع 2'])}</td>
+      <td>${gradeText(ev['تقييم الأسبوع 3'])}</td><td>${gradeText(ev['تقييم الأسبوع 4'])}</td>
+      <td><b>${gradeText(ev['التقييم الإجمالي للشهر'])}</b></td>
+    </tr>`).join('') || '<tr><td colspan="7" class="muted">لا يوجد تقييمات بعد</td></tr>';
+  }catch(err){
+    showLoginError('تعذر الاتصال بالسيرفر: ' + err.message);
+  }
+}
+
+// زرار "رابط التقييمات": بيجيب/يعمل توكن ثابت للطالب ويفتح رسالة واتساب فيها الرابط الخاص
+async function sendParentLink(studentId){
+  const d = STATE.data;
+  const s = d.students.find(x=>x['كود الطالب']===studentId);
+  if(!s) return;
+  const phone = toWhatsAppPhone(s['رقم هاتف ولي الأمر']);
+  if(!phone){ alert('مفيش رقم هاتف مسجل لولي الأمر'); return; }
+  const res = await apiPost({ action:'getParentLink', code: STATE.code, studentId });
+  if(res.status !== 'ok'){ alert(res.message || 'حصل خطأ'); return; }
+  const link = location.origin + location.pathname + '#p=' + res.result.token;
+  const msg = `تحية طيبة لولي أمر الطالب/ة ${s['اسم الطالب']} 🌟
+من مركز ${d.center.name}
+
+لمتابعة تقييمات الطالب أسبوع بأسبوع، افتح الرابط ده:
+${link}
+
+شكرًا لحسن تعاونكم 🌹`;
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+boot();
+</script>
+</body>
+</html>
