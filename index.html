@@ -136,12 +136,32 @@
   .scanList{display:flex;flex-direction:column;gap:4px;max-height:320px;overflow:auto;}
   .scanItem{padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);font-size:14px;}
   .scanItem.good{border-color:var(--good);color:var(--good);font-weight:700;}
+
+  /* ===== تقرير شهري ===== */
+  #printReport{display:none;}
+  .rep{background:#fff;color:#111;border:1px solid #C9A227;border-radius:10px;overflow:hidden;font-family:'Cairo','Tajawal',sans-serif;}
+  .rep-head{background:#0B0B0C;color:#F6E3A8;padding:12px 16px;border-bottom:3px solid #C9A227;display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .rep-head .t{font-size:18px;font-weight:800;}.rep-head .m{font-size:13px;opacity:.9;}
+  .rep-body{padding:12px 16px;}
+  .rep h4{margin:14px 0 6px;font-size:14px;color:#8A6A18;border-bottom:1px solid #C9A227;padding-bottom:3px;}
+  .rep table{width:100%;border-collapse:collapse;font-size:12px;}
+  .rep th{background:#F6ECD0;color:#3A2B0E;text-align:right;padding:5px 6px;border:1px solid #e3d6a8;}
+  .rep td{padding:5px 6px;border:1px solid #e6e0cc;color:#111;}
+  .rep .sum{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+  .rep .sum div{flex:1;min-width:90px;border:1px solid #C9A227;border-radius:8px;padding:6px 8px;text-align:center;background:#FFFBEE;}
+  .rep .sum b{display:block;font-size:17px;color:#0B0B0C;}
+  .rep .foot{margin-top:12px;font-size:10px;color:#777;text-align:center;}
+  .tpl-btns{white-space:nowrap;display:flex;gap:4px;flex-wrap:wrap;}
   #printCards{display:none;}
   @media print{
     @page{size:A4;margin:10mm;}
     body{background:#fff;}
     body > *{display:none !important;}
     #printCards{display:grid !important;grid-template-columns:1fr 1fr;gap:6mm;}
+    #printCards:empty{display:none !important;}
+    #printReport:not(:empty){display:block !important;}
+    #printReport .rep{border:none;border-radius:0;}
+    #printReport .rep-head,#printReport .rep th,#printReport .rep .sum div{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
     .qr-card{border:1px dashed #888;border-radius:6mm;padding:4mm 3mm;text-align:center;page-break-inside:avoid;break-inside:avoid;color:#111;}
     .qr-center{font-size:9pt;color:#555;}
     .qr-name{font-size:14pt;font-weight:800;margin:1mm 0;}
@@ -176,6 +196,7 @@
       <button data-tab="scan">حضور بالـQR</button>
       <button data-tab="evaluations">التقييمات</button>
       <button data-tab="dues">المستحقات</button>
+      <button data-tab="comms">رسائل وتقارير</button>
       <button data-tab="settings">الإعدادات</button>
     </nav>
 
@@ -211,6 +232,7 @@
     </section>
     <section id="tab-evaluations" class="hidden"></section>
     <section id="tab-dues" class="hidden"></section>
+    <section id="tab-comms" class="hidden"></section>
     <section id="tab-settings" class="hidden"></section>
   </div>
 </div>
@@ -247,6 +269,7 @@
 </div>
 
 <div id="printCards"></div>
+<div id="printReport"></div>
 
 <script>
 // الشهر قد يرجع من Sheets كتاريخ ISO — نعرضه دائمًا كـ yyyy-MM
@@ -342,6 +365,7 @@ function renderAll(){
   renderScan();
   renderEvaluations();
   renderDues();
+  renderComms();
   renderSettings();
 }
 
@@ -482,7 +506,7 @@ document.getElementById('mainTabs').addEventListener('click', (e)=>{
   if(!btn) return;
   document.querySelectorAll('#mainTabs button').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  ['overview','students','attendance','scan','evaluations','dues','settings'].forEach(t=>{
+  ['overview','students','attendance','scan','evaluations','dues','comms','settings'].forEach(t=>{
     document.getElementById('tab-'+t).classList.toggle('hidden', t !== btn.dataset.tab);
   });
 });
@@ -824,6 +848,7 @@ function renderDues(){
       </div>
       <button class="btn" id="due_submit">إضافة</button>
     </div>
+    ${overdueCardHtml()}
     <div class="card">
       <h3>قائمة المستحقات</h3>
       <div style="overflow-x:auto;">
@@ -1173,6 +1198,157 @@ document.getElementById('scanManualGo').addEventListener('click', ()=>{
 document.getElementById('scanManual').addEventListener('keydown', (e)=>{
   if(e.key === 'Enter'){ document.getElementById('scanManualGo').click(); }
 });
+
+// ============== المتأخرات (غير المدفوع) ==============
+function dueAmount_(x){ return Number(x['المبلغ (ج.م)']||0); }
+function overdueGroups(){
+  const d = STATE.data, cur = monthKey(), by = {};
+  d.dues.filter(x=>x['الحالة']!=='مدفوع').forEach(x=>{
+    const id = x['كود الطالب'];
+    const g = by[id] = by[id] || { id, name:x['اسم الطالب'], total:0, items:[], old:false };
+    g.total += dueAmount_(x); g.items.push(x);
+    const m = monthStr_(x['الوصف/الشهر']);
+    if(/^\d{4}-\d{2}$/.test(m) && m < cur) g.old = true;
+  });
+  return Object.values(by).sort((a,b)=>b.total-a.total);
+}
+function overdueCardHtml(){
+  const g = overdueGroups();
+  const total = g.reduce((t,x)=>t+x.total,0);
+  return `<div class="card" id="overdueCard">
+    <h3>المتأخرات (غير المدفوع)</h3>
+    <p class="muted">${g.length ? `${g.length} طالب — إجمالي ${total.toLocaleString()} ج.م` : 'مفيش متأخرات 🎉'}</p>
+    ${g.length ? `<div style="overflow-x:auto;"><table>
+      <thead><tr><th>الطالب</th><th>عدد المستحقات</th><th>الإجمالي</th><th></th></tr></thead>
+      <tbody>${g.map(x=>`<tr><td>${bkEsc(x.name)} ${x.old?'<span class="pill bad">متأخر من شهر قبل كده</span>':''}</td><td>${x.items.length}</td><td>${x.total.toLocaleString()} ج.م</td>
+      <td><button class="btn sm gold" onclick="tplDues('${x.id}')">رسالة مستحق مصاريف</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+  </div>`;
+}
+
+// ============== قوالب واتساب (ضغطة واحدة — الإرسال يدوي) ==============
+function tplStudent(id){ return STATE.data.students.find(x=>x['كود الطالب']===id); }
+function tplOpen(s, msg){
+  const phone = toWhatsAppPhone(s['رقم هاتف ولي الأمر']);
+  if(!phone){ alert('مفيش رقم هاتف مسجل لولي الأمر'); return null; }
+  const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+  window.__lastWaUrl = url;
+  window.open(url, '_blank');
+  return url;
+}
+function tplHello(s){ return `تحية طيبة لولي أمر الطالب/ة ${s['اسم الطالب']} 🌟\nمن مركز ${STATE.data.center.name}\n\n`; }
+function tplAbsentMsg(s){ return tplHello(s) + `نحيطكم علمًا بأن الطالب/ة ${s['اسم الطالب']} تغيّب عن حصة النهارده.\nبرجاء الاطمئنان عليه/ها، وإحنا في الخدمة لأي استفسار.\n\nشكرًا لحسن تعاونكم 🌹`; }
+function tplEvalMsg(s, link){ return tplHello(s) + `تقييم الطالب/ة ${s['اسم الطالب']} جاهز ✅\nتقدروا تتابعوه من الرابط الخاص بالطالب:\n${link}\n\nشكرًا لحسن تعاونكم 🌹`; }
+function tplDuesMsg(s){
+  const un = STATE.data.dues.filter(x=>x['كود الطالب']===s['كود الطالب'] && x['الحالة']!=='مدفوع');
+  const total = un.reduce((t,x)=>t+dueAmount_(x),0);
+  const lines = un.map(x=>`- ${x['المادة']||''} ${x['الوصف/الشهر']||''}: ${x['المبلغ (ج.م)']} ج.م`).join('\n');
+  return tplHello(s) + `نفكّر حضرتك بمصاريف الطالب/ة ${s['اسم الطالب']}:\n${lines}\n\nالإجمالي المستحق: ${total.toLocaleString()} ج.م\nبرجاء السداد في أقرب وقت.\n\nشكرًا لحسن تعاونكم 🌹`;
+}
+function tplAbsent(id){ const s=tplStudent(id); if(s) tplOpen(s, tplAbsentMsg(s)); }
+function tplDues(id){
+  const s=tplStudent(id); if(!s) return;
+  if(!STATE.data.dues.some(x=>x['كود الطالب']===id && x['الحالة']!=='مدفوع')){ alert('الطالب ده مفيش عليه مستحقات غير مدفوعة'); return; }
+  tplOpen(s, tplDuesMsg(s));
+}
+async function tplEval(id){
+  const s=tplStudent(id); if(!s) return;
+  if(!toWhatsAppPhone(s['رقم هاتف ولي الأمر'])){ alert('مفيش رقم هاتف مسجل لولي الأمر'); return; }
+  const res = await apiPost({ action:'getParentLink', code: STATE.code, studentId:id });
+  if(res.status!=='ok'){ alert(res.message||'حصل خطأ'); return; }
+  tplOpen(s, tplEvalMsg(s, location.origin + location.pathname + '#p=' + res.result.token));
+}
+
+// ============== تقرير شهري ==============
+function reportData(id, month){
+  const d = STATE.data, s = tplStudent(id);
+  const evals = d.evaluations.filter(e=>e['كود الطالب']===id && monthStr_(e['الشهر'])===month);
+  const att = d.attendance.filter(a=>String(a['كود الطالب'])===String(id) && String(a['التاريخ']).slice(0,7)===month)
+    .sort((a,b)=>String(a['التاريخ']).localeCompare(String(b['التاريخ'])));
+  const present = att.filter(a=>a['الحالة']==='حاضر').length, absent = att.length - present;
+  const monthDues = d.dues.filter(x=>x['كود الطالب']===id && monthStr_(x['الوصف/الشهر'])===month);
+  const unpaidAll = d.dues.filter(x=>x['كود الطالب']===id && x['الحالة']!=='مدفوع');
+  return { s, evals, att, present, absent, monthDues, unpaidAll,
+    monthTotal: monthDues.reduce((t,x)=>t+dueAmount_(x),0),
+    monthPaid: monthDues.filter(x=>x['الحالة']==='مدفوع').reduce((t,x)=>t+dueAmount_(x),0),
+    unpaidTotal: unpaidAll.reduce((t,x)=>t+dueAmount_(x),0) };
+}
+function reportHtml(id, month){
+  const r = reportData(id, month), d = STATE.data;
+  const pct = r.att.length ? Math.round(r.present*100/r.att.length) : 0;
+  return `<div class="rep">
+    <div class="rep-head"><div><div class="t">تقرير شهري — ${bkEsc(r.s['اسم الطالب'])}</div><div class="m">${bkEsc(r.s['المرحلة']||'')}</div></div>
+      <div style="text-align:left;"><div class="t">${bkEsc(d.center.name)}</div><div class="m">شهر ${bkEsc(month)}</div></div></div>
+    <div class="rep-body">
+      <div class="sum">
+        <div><b>${r.att.length ? pct+'%' : '—'}</b>نسبة الحضور</div>
+        <div><b>${r.present}</b>أيام حضور</div>
+        <div><b>${r.absent}</b>أيام غياب</div>
+        <div><b>${r.unpaidTotal.toLocaleString()} ج.م</b>متأخر غير مدفوع</div>
+      </div>
+      <h4>التقييمات</h4>
+      <table><thead><tr><th>المادة</th><th>أسبوع 1</th><th>أسبوع 2</th><th>أسبوع 3</th><th>أسبوع 4</th><th>الإجمالي</th></tr></thead><tbody>
+      ${r.evals.map(e=>`<tr><td>${bkEsc(e['المادة'])}</td><td>${gradeText(e['تقييم الأسبوع 1'])}</td><td>${gradeText(e['تقييم الأسبوع 2'])}</td><td>${gradeText(e['تقييم الأسبوع 3'])}</td><td>${gradeText(e['تقييم الأسبوع 4'])}</td><td><b>${gradeText(e['التقييم الإجمالي للشهر'])}</b></td></tr>`).join('') || '<tr><td colspan="6">لا يوجد تقييمات في الشهر ده</td></tr>'}
+      </tbody></table>
+      <h4>الحضور</h4>
+      <table><thead><tr><th>التاريخ</th><th>المادة</th><th>الحالة</th></tr></thead><tbody>
+      ${r.att.map(a=>`<tr><td>${bkEsc(a['التاريخ'])}</td><td>${bkEsc(a['المادة']||'—')}</td><td>${bkEsc(a['الحالة'])}</td></tr>`).join('') || '<tr><td colspan="3">لا يوجد سجلات حضور في الشهر ده</td></tr>'}
+      </tbody></table>
+      <h4>المصاريف</h4>
+      <table><thead><tr><th>المادة</th><th>الوصف</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody>
+      ${r.monthDues.map(x=>`<tr><td>${bkEsc(x['المادة']||'')}</td><td>${bkEsc(x['الوصف/الشهر'])}</td><td>${x['المبلغ (ج.م)']} ج.م</td><td>${bkEsc(x['الحالة'])}</td></tr>`).join('') || '<tr><td colspan="4">لا يوجد مصاريف مسجلة للشهر ده</td></tr>'}
+      </tbody></table>
+      <p style="margin:8px 0 0;font-size:12px;">مصاريف الشهر: <b>${r.monthTotal.toLocaleString()} ج.م</b> — المدفوع: <b>${r.monthPaid.toLocaleString()} ج.م</b> — إجمالي المتأخر على الطالب: <b>${r.unpaidTotal.toLocaleString()} ج.م</b></p>
+      <div class="foot">تم إنشاء التقرير بتاريخ ${todayStr()}</div>
+    </div></div>`;
+}
+function showReport(id){
+  const month = document.getElementById('rep_month').value || monthKey();
+  document.getElementById('reportPreview').innerHTML = reportHtml(id, month);
+  document.getElementById('reportPreview').dataset.sid = id;
+  document.getElementById('reportActions').classList.remove('hidden');
+  document.getElementById('reportPreview').scrollIntoView({behavior:'smooth'});
+}
+function printReport(){
+  const box = document.getElementById('reportPreview');
+  if(!box.dataset.sid) return;
+  document.getElementById('printCards').innerHTML = '';
+  document.getElementById('printReport').innerHTML = box.innerHTML;
+  window.print();
+  setTimeout(()=>{ document.getElementById('printReport').innerHTML=''; }, 1500);
+}
+function renderComms(){
+  const d = STATE.data, today = todayStr();
+  const absentToday = new Set(d.attendance.filter(a=>String(a['التاريخ'])===today && a['الحالة']!=='حاضر').map(a=>String(a['كود الطالب'])));
+  const keep = document.getElementById('rep_month') ? document.getElementById('rep_month').value : '';
+  document.getElementById('tab-comms').innerHTML = `
+    <div class="card">
+      <h3>رسائل واتساب جاهزة</h3>
+      <p class="muted">كل زرار بيفتح واتساب برسالة مكتوبة جاهزة لولي الأمر — إنت بس بتدوس «إرسال». مفيش حاجة بتتبعت لوحدها.${absentToday.size?` النهارده غايب: <b>${absentToday.size}</b> (متعلّمين بالأحمر).`:''}</p>
+      <div style="overflow-x:auto;"><table>
+        <thead><tr><th>الطالب</th><th>هاتف ولي الأمر</th><th>رسائل</th><th>تقرير</th></tr></thead>
+        <tbody>${d.students.map(s=>{
+          const id=s['كود الطالب'], ab=absentToday.has(String(id));
+          const owes = d.dues.some(x=>x['كود الطالب']===id && x['الحالة']!=='مدفوع');
+          return `<tr><td>${bkEsc(s['اسم الطالب'])} ${ab?'<span class="pill bad">غايب النهارده</span>':''}${owes?' <span class="pill warn">عليه مستحقات</span>':''}</td>
+          <td>${bkEsc(s['رقم هاتف ولي الأمر']||'—')}</td>
+          <td><div class="tpl-btns">
+            <button class="btn sm ${ab?'':'gold'}" ${ab?'style="background:var(--critical);color:#fff;"':''} onclick="tplAbsent('${id}')">غايب النهارده</button>
+            <button class="btn sm gold" onclick="tplEval('${id}')">التقييم جاهز</button>
+            <button class="btn sm gold" onclick="tplDues('${id}')">مستحق مصاريف</button></div></td>
+          <td><button class="btn sm" onclick="showReport('${id}')">تقرير شهري</button></td></tr>`;}).join('') || '<tr><td colspan="4" class="muted">لا يوجد طلاب بعد</td></tr>'}</tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3>التقرير الشهري</h3>
+      <div class="row cols-2"><div><label>الشهر</label><input id="rep_month" type="month" value="${keep||monthKey()}"></div>
+      <div id="reportActions" class="hidden" style="align-self:end;"><button class="btn gold" onclick="printReport()">طباعة / حفظ PDF</button></div></div>
+      <p class="muted">دوس «تقرير شهري» قدّام أي طالب، وبعدين «طباعة / حفظ PDF» (اختار «Save as PDF» من نافذة الطباعة).</p>
+      <div id="reportPreview" style="margin-top:8px;"></div>
+    </div>`;
+  document.getElementById('rep_month').addEventListener('change', ()=>{
+    const sid = document.getElementById('reportPreview').dataset.sid; if(sid) showReport(sid);
+  });
+}
 
 boot();
 
