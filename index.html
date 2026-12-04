@@ -1261,7 +1261,10 @@ async function tplEval(id){
 // ============== تقرير شهري ==============
 function reportData(id, month){
   const d = STATE.data, s = tplStudent(id);
-  const evals = d.evaluations.filter(e=>e['كود الطالب']===id && monthStr_(e['الشهر'])===month);
+  const evalsRaw = d.evaluations.filter(e=>e['كود الطالب']===id && monthStr_(e['الشهر'])===month);
+  const enrolledSubs = d.enrollments.filter(e=>e['كود الطالب']===id).map(e=>String(e['المادة']||'').trim());
+  const subs = enrolledSubs.concat(evalsRaw.map(e=>String(e['المادة']||'').trim())).filter((v,i,a)=>v&&a.indexOf(v)===i);
+  const evals = subs.map(sub=>evalsRaw.find(e=>String(e['المادة']||'').trim()===sub) || { 'المادة':sub, _empty:true });
   const att = d.attendance.filter(a=>String(a['كود الطالب'])===String(id) && String(a['التاريخ']).slice(0,7)===month)
     .sort((a,b)=>String(a['التاريخ']).localeCompare(String(b['التاريخ'])));
   const present = att.filter(a=>a['الحالة']==='حاضر').length, absent = att.length - present;
@@ -1287,7 +1290,7 @@ function reportHtml(id, month){
       </div>
       <h4>التقييمات</h4>
       <table><thead><tr><th>المادة</th><th>أسبوع 1</th><th>أسبوع 2</th><th>أسبوع 3</th><th>أسبوع 4</th><th>الإجمالي</th></tr></thead><tbody>
-      ${r.evals.map(e=>`<tr><td>${bkEsc(e['المادة'])}</td><td>${gradeText(e['تقييم الأسبوع 1'])}</td><td>${gradeText(e['تقييم الأسبوع 2'])}</td><td>${gradeText(e['تقييم الأسبوع 3'])}</td><td>${gradeText(e['تقييم الأسبوع 4'])}</td><td><b>${gradeText(e['التقييم الإجمالي للشهر'])}</b></td></tr>`).join('') || '<tr><td colspan="6">لا يوجد تقييمات في الشهر ده</td></tr>'}
+      ${r.evals.map(e=>`<tr><td>${bkEsc(e['المادة'])}${e._empty?' <small>(لسه مفيش تقييم)</small>':''}</td><td>${gradeText(e['تقييم الأسبوع 1'])}</td><td>${gradeText(e['تقييم الأسبوع 2'])}</td><td>${gradeText(e['تقييم الأسبوع 3'])}</td><td>${gradeText(e['تقييم الأسبوع 4'])}</td><td><b>${gradeText(e['التقييم الإجمالي للشهر'])}</b></td></tr>`).join('') || '<tr><td colspan="6">لا يوجد تقييمات في الشهر ده</td></tr>'}
       </tbody></table>
       <h4>الحضور</h4>
       <table><thead><tr><th>التاريخ</th><th>المادة</th><th>الحالة</th></tr></thead><tbody>
@@ -1366,6 +1369,16 @@ async function parentBoot(token){
     document.getElementById('pvCenter').textContent = r.centerName;
     document.getElementById('pvStudent').textContent = 'تقييمات الطالب/ة: ' + r.student.name;
     document.getElementById('pvStage').textContent = r.student.stage ? ('المرحلة: ' + r.student.stage) : '';
+    (function(){
+      const evs = r.evaluations.slice();
+      const months = evs.map(e=>monthStr_(e['الشهر'])).sort();
+      const m = months.length ? months[months.length-1] : monthKey();
+      (r.subjects||[]).forEach(sub=>{
+        if(!evs.some(e=>monthStr_(e['الشهر'])===m && String(e['المادة']).trim()===sub)) evs.push({'المادة':sub,'الشهر':m});
+      });
+      evs.sort((a,b)=>monthStr_(b['الشهر']).localeCompare(monthStr_(a['الشهر'])) || String(a['المادة']).localeCompare(String(b['المادة']),'ar'));
+      r.evaluations = evs;
+    })();
     document.getElementById('pvRows').innerHTML = r.evaluations.map(ev=>`<tr>
       <td>${ev['المادة']}</td><td>${monthStr_(ev['الشهر'])}</td>
       <td>${gradeText(ev['تقييم الأسبوع 1'])}</td><td>${gradeText(ev['تقييم الأسبوع 2'])}</td>
