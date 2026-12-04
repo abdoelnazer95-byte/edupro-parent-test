@@ -273,8 +273,10 @@ function applyBrand(){
 
 
 function apiGet(params){
-  const qs = new URLSearchParams(params).toString();
-  return fetch(`${API_URL}?${qs}`).then(r=>r.json());
+  // كسر الكاش: من غير كده المتصفح بيرجع نفس بيانات الحضور القديمة بعد المسح
+  const p = Object.assign({}, params, { _t: Date.now() });
+  const qs = new URLSearchParams(p).toString();
+  return fetch(`${API_URL}?${qs}`, { cache: 'no-store' }).then(r=>r.json());
 }
 function apiPost(payload){
   return fetch(API_URL, {
