@@ -6,7 +6,7 @@
 <title>بوابة إدارة المركز — EduPro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700;800&family=Tajawal:wght@400;500;700&family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#F6F0E4; --surface:#FFFFFF; --surface-2:#FBF6EC; --border:#E3D7BE;
@@ -101,9 +101,9 @@
   .brand-omar .brand-logo{display:block;height:70px;width:auto;}
   .brand-omar header.top h1{font-size:0;line-height:0;}
   @media(max-width:560px){ .card{overflow-x:auto;-webkit-overflow-scrolling:touch;} .card table{min-width:540px;} }
-  /* خط Tajawal لمركز عمر افندي فقط (الشعار يحتفظ بخطه) */
+  /* خط Cairo لمركز عمر افندي فقط (الشعار يحتفظ بخطه) */
   :root.brand-omar body, :root.brand-omar h1, :root.brand-omar h2, :root.brand-omar h3, :root.brand-omar .font-display, :root.brand-omar .stat .num,
-  :root.brand-omar button, :root.brand-omar input, :root.brand-omar select, :root.brand-omar textarea, :root.brand-omar table, :root.brand-omar label{font-family:'Tajawal',sans-serif !important;}
+  :root.brand-omar button, :root.brand-omar input, :root.brand-omar select, :root.brand-omar textarea, :root.brand-omar table, :root.brand-omar label{font-family:'Cairo','Tajawal',sans-serif !important;}
   :root.brand-omar h2, :root.brand-omar h3{font-weight:800;}
   /* لمسة 3D: عنوان بارز بحرف أسود وحافة ذهبية */
   :root.brand-omar h2, :root.brand-omar h3, :root.brand-omar .font-display{
@@ -136,7 +136,7 @@
 
   /* ===== تقرير شهري ===== */
   #printReport{display:none;}
-  .rep{background:#fff;color:#111;border:1px solid #C9A227;border-radius:10px;overflow:hidden;font-family:'Tajawal',sans-serif;}
+  .rep{background:#fff;color:#111;border:1px solid #C9A227;border-radius:10px;overflow:hidden;font-family:'Cairo','Tajawal',sans-serif;}
   .rep-head{background:#0B0B0C;color:#F6E3A8;padding:12px 16px;border-bottom:3px solid #C9A227;display:flex;justify-content:space-between;align-items:center;gap:10px;}
   .rep-head .t{font-size:18px;font-weight:800;}.rep-head .m{font-size:13px;opacity:.9;}
   .rep-body{padding:12px 16px;}
@@ -190,6 +190,23 @@
   .barTrack{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;height:14px;overflow:hidden;}
   .barFill{height:100%;border-radius:6px;background:var(--accent);}
   .barVal{font-weight:800;text-align:left;direction:ltr;}
+  /* أشكال بديلة للنظرة العامة (اختيار بالرابط: ?ov=1 / ?ov=2 / ?ov=3) */
+  .v1row{border:1px solid var(--border);border-radius:12px;background:var(--surface-2);padding:10px 12px;margin-top:8px;}
+  .v1top{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .v1name{font-weight:700;font-size:14px;}
+  .v1meta{font-size:12px;color:var(--muted);margin-top:2px;}
+  .v1pill{padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:var(--gold);color:var(--gold-ink);white-space:nowrap;}
+  .v1pill.dim{background:var(--surface);color:var(--muted);border:1px solid var(--border);}
+  .v1track{height:10px;border-radius:999px;background:var(--bg);border:1px solid var(--border);overflow:hidden;margin-top:8px;}
+  .v1fill{height:100%;border-radius:999px;min-width:6px;}
+  .v2chart{display:flex;align-items:flex-end;gap:14px;min-height:190px;padding:12px 4px 0;overflow-x:auto;}
+  .v2col{flex:1 1 0;min-width:86px;display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .v2val{font-weight:800;font-size:16px;}
+  .v2bar{width:100%;border-radius:10px 10px 4px 4px;min-height:6px;}
+  .v2pct{font-size:11px;color:var(--muted);}
+  .v2lbl{font-size:12px;font-weight:700;text-align:center;line-height:1.3;}
+  .v3bar{height:8px;border-radius:999px;background:var(--bg);border:1px solid var(--border);overflow:hidden;min-width:70px;}
+  .v3fill{height:100%;border-radius:999px;}
 </style>
 </head>
 <body>
@@ -576,6 +593,65 @@ function renderOverview(){
   const el = document.getElementById('tab-overview');
   const maxCount = Math.max(1, ...Object.values(stageCounts));
   const barColor = window.BRAND_CHART || 'var(--accent)';
+  const OV = new URLSearchParams(location.search).get('ov') || '';
+  const stageDues = {};
+  d.students.forEach(s2=>{
+    const st = s2['المرحلة'] || 'غير محدد';
+    stageDues[st] = stageDues[st] || { paid: 0, unpaid: 0 };
+  });
+  d.dues.forEach(x=>{
+    const st2 = d.students.filter(z=>z['كود الطالب'] === x['كود الطالب'])[0];
+    const st = (st2 && st2['المرحلة']) || 'غير محدد';
+    if(!stageDues[st]) stageDues[st] = { paid: 0, unpaid: 0 };
+    if(x['الحالة'] === 'مدفوع') stageDues[st].paid++; else stageDues[st].unpaid++;
+  });
+  const totalSt = d.students.length || 1;
+  const ovRows = Object.entries(stageCounts).map(([k,v])=>{
+    const du = stageDues[k] || { paid: 0, unpaid: 0 };
+    const all = du.paid + du.unpaid;
+    return { name: k, count: v, pct: Math.round(v/totalSt*100), paid: du.paid, unpaid: du.unpaid, paidPct: all ? Math.round(du.paid/all*100) : null };
+  }).sort((a,b)=> b.count - a.count);
+  let ovHtml;
+  if(OV === '1'){
+    ovHtml = ovRows.map(r=>`
+      <div class="v1row">
+        <div class="v1top">
+          <div>
+            <div class="v1name">${bkEsc(r.name)}</div>
+            <div class="v1meta">${r.count} طالب · ${r.pct}% من الطلاب</div>
+          </div>
+          <div class="v1pill${r.paidPct === null ? ' dim' : ''}">${r.paidPct === null ? 'مفيش مستحقات' : 'المدفوع ' + r.paidPct + '%'}</div>
+        </div>
+        <div class="v1track"><div class="v1fill" style="width:${r.pct}%;background:${barColor};"></div></div>
+      </div>`).join('');
+  } else if(OV === '2'){
+    const vmax = Math.max(1, ...ovRows.map(r=>r.count));
+    ovHtml = `<div class="v2chart">${ovRows.map(r=>`
+      <div class="v2col">
+        <div class="v2val">${r.count}</div>
+        <div class="v2pct">${r.pct}%</div>
+        <div class="v2bar" style="height:${Math.round(r.count/vmax*120)}px;background:${barColor};"></div>
+        <div class="v2lbl">${bkEsc(r.name)}</div>
+      </div>`).join('')}</div>`;
+  } else if(OV === '3'){
+    ovHtml = `<div style="overflow-x:auto;"><table>
+      <thead><tr><th>المرحلة</th><th>عدد الطلاب</th><th>النسبة</th><th>مدفوع</th><th>غير مدفوع</th></tr></thead>
+      <tbody>${ovRows.map(r=>`<tr>
+        <td>${bkEsc(r.name)}</td>
+        <td><b>${r.count}</b></td>
+        <td><div style="display:flex;align-items:center;gap:6px;"><div class="v3bar" style="flex:1;"><div class="v3fill" style="width:${r.pct}%;background:${barColor};"></div></div><span class="muted" style="font-size:11px;">${r.pct}%</span></div></td>
+        <td>${r.paidPct === null ? '—' : '<span class="pill good">' + r.paid + '</span>'}</td>
+        <td>${r.paidPct === null ? '—' : '<span class="pill bad">' + r.unpaid + '</span>'}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  } else {
+    ovHtml = `<div class="bars">${Object.entries(stageCounts).map(([k,v])=>`
+        <div class="barRow">
+          <span class="barLbl">${bkEsc(k)}</span>
+          <div class="barTrack"><div class="barFill" style="width:${Math.round(v/maxCount*100)}%;background:${barColor};"></div></div>
+          <span class="barVal">${v}</span>
+        </div>`).join('')}</div>`;
+  }
   el.innerHTML = `
     <div class="grid-stats">
       <div class="stat"><div class="num">${totalStudents}</div><div class="lbl">إجمالي الطلاب</div></div>
@@ -584,13 +660,8 @@ function renderOverview(){
       <div class="stat"><div class="num">${unpaidAmount.toLocaleString()} ج.م</div><div class="lbl">المبلغ غير المحصل</div></div>
     </div>
     <div class="card">
-      <h3>توزيع الطلاب حسب المرحلة</h3>
-      <div class="bars">${Object.entries(stageCounts).map(([k,v])=>`
-        <div class="barRow">
-          <span class="barLbl">${bkEsc(k)}</span>
-          <div class="barTrack"><div class="barFill" style="width:${Math.round(v/maxCount*100)}%;background:${barColor};"></div></div>
-          <span class="barVal">${v}</span>
-        </div>`).join('')}</div>
+      <h3>توزيع الطلاب حسب المرحلة <span class="muted" style="font-size:12px;font-weight:400;">(${d.students.length} طالب في ${ovRows.length} مراحل)</span></h3>
+      ${ovHtml}
     </div>
   `;
 }
