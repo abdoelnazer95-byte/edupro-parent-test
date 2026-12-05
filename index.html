@@ -153,21 +153,38 @@
   .rep .foot{margin-top:12px;font-size:10px;color:#777;text-align:center;}
   .tpl-btns{white-space:nowrap;display:flex;gap:4px;flex-wrap:wrap;}
   #printCards{display:none;}
+  /* كارت الطالب: 8.6 × 5.3 سم = مقاس كارت PVC */
+  .card-face{width:86mm;height:53mm;box-sizing:border-box;position:relative;overflow:hidden;}
+  .card-preview{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;}
+  .card-preview .card-face{transform:scale(.92);transform-origin:top right;border-radius:3mm;box-shadow:0 10px 22px -14px rgba(0,0,0,.6);}
+  .cf-front{background:#0B0B0C;color:#F5E9C8;padding:4mm 5mm;display:flex;flex-direction:column;justify-content:space-between;}
+  .cf-front .cf-label{font-size:6pt;letter-spacing:1px;color:#9c8a5f;}
+  .cf-front .cf-center{font-family:'Aref Ruqaa',serif;font-size:12pt;color:#E3BE70;line-height:1.15;}
+  .cf-front .cf-name{font-size:15pt;font-weight:800;color:#FFFFFF;line-height:1.1;}
+  .cf-front .cf-stage{font-size:8pt;color:#E3BE70;}
+  .cf-front .cf-rule{height:.7mm;background:linear-gradient(90deg,#C9A227,#F0DFA8,#C9A227);border-radius:1mm;margin:1.6mm 0;}
+  .cf-front .cf-foot{font-size:5.5pt;color:#8d7b52;display:flex;justify-content:space-between;direction:ltr;}
+  .cf-back{background:#FFFDF6;color:#0B0B0C;padding:3mm 4mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1mm;border:1px solid #E3D7BE;}
+  .cf-back .cf-brand{font-size:5.5pt;color:#A98420;letter-spacing:.6px;}
+  .cf-back .cf-qr svg{width:25mm;height:25mm;display:block;}
+  .cf-back .cf-code{font-family:ui-monospace,Menlo,monospace;font-size:14pt;font-weight:800;letter-spacing:4px;direction:ltr;color:#0B0B0C;}
+  .cf-back .cf-hint{font-size:5pt;color:#6b6b6b;}
+  .scanPinHint{font-size:13px;color:var(--muted);margin-bottom:8px;}
+  .scanPinOk{font-size:13px;color:var(--good);}
+  .scanPinOk a{color:var(--muted);}
   @media print{
     @page{size:A4;margin:10mm;}
+    @page card{size:86mm 53mm;margin:0;}
     body{background:#fff;}
     body > *{display:none !important;}
-    #printCards{display:grid !important;grid-template-columns:1fr 1fr;gap:6mm;}
+    #printCards{display:block !important;}
     #printCards:empty{display:none !important;}
+    #printCards .card-face{page:card;break-after:page;page-break-after:always;transform:none;border-radius:0;box-shadow:none;}
+    #printCards .card-face:last-child{break-after:auto;page-break-after:auto;}
+    #printCards .cf-front,#printCards .cf-back{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
     #printReport:not(:empty){display:block !important;}
     #printReport .rep{border:none;border-radius:0;}
     #printReport .rep-head,#printReport .rep th,#printReport .rep .sum div{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-    .qr-card{border:1px dashed #888;border-radius:6mm;padding:4mm 3mm;text-align:center;page-break-inside:avoid;break-inside:avoid;color:#111;}
-    .qr-center{font-size:9pt;color:#555;}
-    .qr-name{font-size:14pt;font-weight:800;margin:1mm 0;}
-    .qr-stage{font-size:9pt;color:#666;margin-bottom:1mm;}
-    .qr-img svg{width:42mm;height:42mm;}
-    .qr-code{font-family:monospace;font-size:7pt;color:#888;direction:ltr;word-break:break-all;}
   }
 </style>
 </head>
@@ -206,7 +223,8 @@
     <section id="tab-scan" class="hidden">
       <div class="card">
         <h3>حضور بالـQR</h3>
-        <p class="muted">المدرس يمسح كود الطالب عند الباب، والحضور بيتسجل لوحده بتاريخ النهاردة. مسح تاني لنفس الطالب في نفس اليوم مش هيسجل حاجة جديدة.</p>
+        <p class="muted">المدرس يمسح كارت الطالب عند الباب، والحضور بيتسجل النهاردة بس، مرة واحدة لكل طالب. لو الكاميرا ماشتغلتش، اكتب الرقم القصير اللي تحت الـQR بإيدك.</p>
+        <div id="scanPinBox" style="margin-bottom:12px;"></div>
         <div class="row cols-2">
           <div><button class="btn" id="scanStart">تشغيل الكاميرا</button></div>
           <div><button class="btn ghost" id="scanStop">إيقاف الكاميرا</button></div>
@@ -217,9 +235,9 @@
         </div>
         <div id="scanMsg" class="muted" style="margin-top:10px;"></div>
         <div style="margin-top:14px;">
-          <label>أو اكتب رمز الطالب يدويًا</label>
+          <label>أو اكتب رقم الكارت (4 أرقام)</label>
           <div class="row cols-2">
-            <div><input id="scanManual" placeholder="at_..." dir="ltr"></div>
+            <div><input id="scanManual" inputmode="numeric" maxlength="4" placeholder="4821" dir="ltr" style="letter-spacing:5px;font-size:20px;text-align:center;"></div>
             <div><button class="btn ghost" id="scanManualGo">تسجيل الحضور</button></div>
           </div>
         </div>
@@ -227,7 +245,15 @@
       <div class="card">
         <h3>حضور النهاردة <span class="badge" id="scanCount">—</span></h3>
         <div id="scanToday"></div>
-        <button class="btn ghost" id="scanPrint" style="margin-top:12px;">طباعة كروت الـQR</button>
+      </div>
+      <div class="card">
+        <h3>كارت الطالب</h3>
+        <p class="muted">كارت لكل طالب بمقاس 8.6 × 5.3 سم (نفس مقاس كارت البنك). الوش: اسم السنتر واسم الطالب ومرحلته. الضهر: الـQR والرقم القصير تحته. اطبع الوش والضهر على وشين، أو ورق PVC.</p>
+        <div class="row cols-2">
+          <div><button class="btn gold" id="scanPreview">عرض الكروت</button></div>
+          <div><button class="btn" id="scanPrint">طباعة / حفظ PDF</button></div>
+        </div>
+        <div id="cardPreview" class="card-preview"></div>
       </div>
     </section>
     <section id="tab-evaluations" class="hidden"></section>
@@ -1027,7 +1053,14 @@ async function editSubjectFee(subjectName, currentFee){
 }
 
 // ============== الحضور بالـQR ==============
-const SCAN = { stream:null, raf:0, last:0, busy:false, lastToken:'', lastAt:0, tokens:null };
+// ============== الحضور بالـQR (رمز قصير 4 أرقام + كارت الطالب) ==============
+// الـQR فيه الرمز القصير بس (مثال: 4821). كاميرا الموبايل بتقراه كنص، مفيش لينك بيفتح.
+// تسجيل الحضور من السيرفر مرفوض إلا برمز المدرس (PIN) المحفوظ على الجهاز ده.
+const SCAN = { stream:null, raf:0, last:0, busy:false, lastCode:'', lastAt:0, cards:null };
+
+function scanPinKey(){ return 'edupro_att_pin_' + (STATE.code || ''); }
+function scanPin(){ try{ return localStorage.getItem(scanPinKey()) || ''; }catch(e){ return ''; } }
+function scanStorePin(v){ try{ v ? localStorage.setItem(scanPinKey(), v) : localStorage.removeItem(scanPinKey()); }catch(e){} }
 
 function scanMsg(text, kind){
   const el = document.getElementById('scanMsg');
@@ -1036,31 +1069,99 @@ function scanMsg(text, kind){
   el.style.color = kind === 'good' ? 'var(--good)' : kind === 'bad' ? 'var(--critical)' : 'var(--muted)';
 }
 
-async function scanLoadTokens(force){
-  if(SCAN.tokens && !force) return SCAN.tokens;
-  const res = await apiPost({ action:'ensureAttendanceTokens', code: STATE.code });
-  if(res.status !== 'ok') throw new Error(res.message || 'تعذر تجهيز رموز الحضور');
-  SCAN.tokens = res.result.tokens || [];
-  return SCAN.tokens;
+function scanPinUi(){
+  const box = document.getElementById('scanPinBox');
+  if(!box || !STATE.data) return;
+  const isSet = !!STATE.data.attendancePinSet;
+  const have = !!scanPin();
+  if(!isSet){
+    box.innerHTML = `<div class="scanPinHint">أول مرة: اظبط رمز المدرس (4 لـ 8 أرقام). الرمز ده هو اللي بيسمح بتسجيل الحضور، فلو حد خمّن رقم كارت مش هيقدر يسجل نفسه.</div>
+      <div class="row cols-2">
+        <div><input id="scanPinNew" inputmode="numeric" maxlength="8" placeholder="4821" dir="ltr"></div>
+        <div><button class="btn gold" id="scanPinCreate">حفظ رمز المدرس</button></div>
+      </div>`;
+    const b = document.getElementById('scanPinCreate');
+    if(b) b.onclick = scanCreatePin;
+    return;
+  }
+  if(!have){
+    box.innerHTML = `<div class="scanPinHint">اكتب رمز المدرس عشان تقدر تسجل حضور.</div>
+      <div class="row cols-2">
+        <div><input id="scanPinInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" dir="ltr"></div>
+        <div><button class="btn" id="scanPinEnter">دخول</button></div>
+      </div>`;
+    const inp = document.getElementById('scanPinInput');
+    const go = document.getElementById('scanPinEnter');
+    if(go) go.onclick = ()=>{
+      const v = (inp.value || '').replace(/\D/g,'');
+      if(!/^\d{4,8}$/.test(v)){ scanMsg('رمز المدرس من 4 لـ 8 أرقام','bad'); return; }
+      scanStorePin(v);
+      scanMsg('تم. امسح كارت الطالب أو اكتب الرقم.','good');
+      scanPinUi();
+    };
+    if(inp) inp.onkeydown = (e)=>{ if(e.key === 'Enter' && go) go.click(); };
+    return;
+  }
+  box.innerHTML = `<div class="scanPinOk">✓ المدرس داخل على الجهاز ده — <a href="#" id="scanPinForget">خروج</a> · <a href="#" id="scanPinChange">تغيير الرمز</a></div>`;
+  const f = document.getElementById('scanPinForget');
+  const c = document.getElementById('scanPinChange');
+  if(f) f.onclick = (e)=>{ e.preventDefault(); scanStorePin(''); scanMsg('اتقفل. لازم رمز المدرس تاني.','muted'); scanPinUi(); };
+  if(c) c.onclick = (e)=>{ e.preventDefault(); scanChangePin(); };
 }
 
-// بنستخرج الرمز من أي محتوى الكود بيقراه (رمز لوحده، أو لينك فيه الرمز)
-function scanPayloadToken(raw){
-  const s = String(raw || '').trim();
-  const m = s.match(/at_[0-9a-fA-F]{20}/);
-  return m ? m[0] : s;
+async function scanCreatePin(){
+  const el = document.getElementById('scanPinNew');
+  const pin = ((el && el.value) || '').replace(/\D/g,'');
+  if(!/^\d{4,8}$/.test(pin)){ scanMsg('رمز المدرس لازم من 4 لـ 8 أرقام','bad'); return; }
+  const res = await apiPost({ action:'setAttendancePin', code:STATE.code, pin });
+  if(res.status !== 'ok'){ scanMsg(res.message || 'حصل خطأ','bad'); return; }
+  scanStorePin(pin);
+  await refreshData();
+  scanMsg('تم ضبط رمز المدرس. جرب امسح كارت طالب.','good');
+}
+
+async function scanChangePin(){
+  const cur = prompt('رمز المدرس الحالي:');
+  if(cur === null) return;
+  const nw = prompt('الرمز الجديد (4 لـ 8 أرقام):');
+  if(nw === null) return;
+  const res = await apiPost({ action:'setAttendancePin', code:STATE.code, pin:String(nw).replace(/\D/g,''), currentPin:String(cur).replace(/\D/g,'') });
+  if(res.status !== 'ok'){ alert(res.message || 'حصل خطأ'); return; }
+  scanStorePin(String(nw).replace(/\D/g,''));
+  alert('اتغير رمز المدرس.');
+}
+
+// الأرقام العربية والهندية بتتحول لاتيني، وبعدها بناخد 4 أرقام
+function scanCodeFrom(raw){
+  const d = String(raw == null ? '' : raw)
+    .replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0))
+    .replace(/\D/g,'');
+  return d.length > 4 ? d.slice(-4) : d;
+}
+
+async function scanLoadCards(force){
+  if(SCAN.cards && !force) return SCAN.cards;
+  const pin = scanPin();
+  if(!pin) throw new Error('اكتب رمز المدرس الأول');
+  const res = await apiPost({ action:'ensureShortCodes', code:STATE.code, teacherKey:pin });
+  if(res.status !== 'ok') throw new Error(res.message || 'تعذر تجهيز أكواد الحضور');
+  SCAN.cards = res.result.cards || [];
+  return SCAN.cards;
 }
 
 async function scanHandle(raw){
   if(SCAN.busy) return;
-  const token = scanPayloadToken(raw);
-  if(!token) return;
+  const code = scanCodeFrom(raw);
+  if(!/^\d{4}$/.test(code)){ scanMsg('الرمز لازم 4 أرقام','bad'); return; }
+  const pin = scanPin();
+  if(!pin){ scanMsg('اكتب رمز المدرس الأول','bad'); scanPinUi(); return; }
   const now = Date.now();
-  if(token === SCAN.lastToken && now - SCAN.lastAt < 4000) return; // نفس الكود متكرر من الكاميرا
-  SCAN.lastToken = token; SCAN.lastAt = now;
+  if(code === SCAN.lastCode && now - SCAN.lastAt < 4000) return; // نفس الكارت قدام الكاميرا
+  SCAN.lastCode = code; SCAN.lastAt = now;
   SCAN.busy = true;
   try{
-    const res = await apiPost({ action:'scanAttendance', code: STATE.code, token });
+    const res = await apiPost({ action:'scanAttendance', code:STATE.code, shortCode:code, teacherKey:pin });
     if(res.status !== 'ok'){
       scanMsg(res.message || 'الرمز غير معروف', 'bad');
       return;
@@ -1069,7 +1170,7 @@ async function scanHandle(raw){
     if(r.already){
       scanMsg('✓ ' + r.studentName + ' — كان مسجل حاضر النهاردة بالفعل', 'muted');
     } else {
-      scanMsg('✓ ' + r.studentName + (r.stage ? ' — ' + r.stage : '') + ' — اتسجل حاضر', 'good');
+      scanMsg('✓ ' + r.studentName + ' — اتسجل حاضر', 'good');
       if(navigator.vibrate) navigator.vibrate(80);
     }
     await refreshData();
@@ -1082,20 +1183,20 @@ async function scanHandle(raw){
 
 async function scanStart(){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    scanMsg('المتصفح ده مش بيدعم الكاميرا. استخدم إدخال الرمز يدويًا تحت.', 'bad');
+    scanMsg('المتصفح ده مش بيدعم الكاميرا. استخدم إدخال الرقم يدويًا تحت.', 'bad');
     return;
   }
   try{
     SCAN.stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' } }, audio:false });
   }catch(err){
-    scanMsg('مش قادر أفتح الكاميرا (' + (err.name || err.message) + '). استخدم إدخال الرمز يدويًا تحت.', 'bad');
+    scanMsg('مش قادر أفتح الكاميرا (' + (err.name || err.message) + '). استخدم إدخال الرقم يدويًا تحت.', 'bad');
     return;
   }
   const v = document.getElementById('scanVideo');
   v.srcObject = SCAN.stream;
   document.getElementById('scanVideoWrap').classList.remove('hidden');
   try{ await v.play(); }catch(e){}
-  scanMsg('وجّه الكاميرا على كود الطالب…');
+  scanMsg('وجّه الكاميرا على كارت الطالب…');
   SCAN.last = 0;
   SCAN.raf = requestAnimationFrame(scanTick);
 }
@@ -1133,6 +1234,7 @@ function scanTick(){
 }
 
 function renderScan(){
+  scanPinUi();
   const el = document.getElementById('scanToday');
   if(!el || !STATE.data) return;
   const today = todayStr();
@@ -1151,11 +1253,11 @@ function renderScan(){
     <div class="row cols-2">
       <div>
         <label>حاضر النهاردة (${presentNames.length})</label>
-        <div class="scanList">${presentNames.map(n=>`<div class="scanItem good">✓ ${n}</div>`).join('') || '<p class="muted">لسه محدش اتمسح</p>'}</div>
+        <div class="scanList">${presentNames.map(n=>`<div class="scanItem good">✓ ${bkEsc(n)}</div>`).join('') || '<p class="muted">لسه محدش اتمسح</p>'}</div>
       </div>
       <div>
         <label>غائب لحد دلوقتي (${absent.length})</label>
-        <div class="scanList">${absent.map(s=>`<div class="scanItem">${s['اسم الطالب']}</div>`).join('') || '<p class="muted">كل الطلاب حضروا</p>'}</div>
+        <div class="scanList">${absent.map(s=>`<div class="scanItem">${bkEsc(s['اسم الطالب'])}</div>`).join('') || '<p class="muted">كل الطلاب حضروا</p>'}</div>
       </div>
     </div>`;
 }
@@ -1163,41 +1265,78 @@ function renderScan(){
 function qrSvg(text){
   try{
     const qr = qrcode(0, 'M');
-    qr.addData(text);
+    qr.addData(String(text));
     qr.make();
-    return qr.createSvgTag({ cellSize:3, margin:1, scalable:true });
+    return qr.createSvgTag({ cellSize:4, margin:1, scalable:true });
   }catch(e){ return ''; }
+}
+
+function cardFrontHtml(centerName, c){
+  return `<div class="card-face cf-front">
+    <div>
+      <div class="cf-label">بطاقة طالب</div>
+      <div class="cf-center">${bkEsc(centerName)}</div>
+    </div>
+    <div>
+      <div class="cf-name">${bkEsc(c.name)}</div>
+      <div class="cf-stage">${bkEsc(c.stage || '')}</div>
+      <div class="cf-rule"></div>
+    </div>
+    <div class="cf-foot"><span>${bkEsc(c.code)}</span><span>${bkEsc(centerName)}</span></div>
+  </div>`;
+}
+
+function cardBackHtml(c){
+  return `<div class="card-face cf-back">
+    <div class="cf-brand">امسح الكود عند المدرس</div>
+    <div class="cf-qr">${qrSvg(c.code)}</div>
+    <div class="cf-code">${bkEsc(c.code)}</div>
+    <div class="cf-hint">أو اكتب الرقم ده للمدرس</div>
+  </div>`;
+}
+
+function cardsHtml(centerName, cards){
+  return cards.map(c => cardFrontHtml(centerName, c) + cardBackHtml(c)).join('');
+}
+
+async function scanRenderCards(){
+  const box = document.getElementById('cardPreview');
+  if(!box) return;
+  box.innerHTML = '<p class="muted">بيجهز الكروت…</p>';
+  try{
+    const cards = await scanLoadCards(true);
+    const centerName = (STATE.data.center && STATE.data.center.name) || '';
+    box.innerHTML = cardsHtml(centerName, cards);
+    scanMsg(cards.length + ' كارت جاهز — «طباعة / حفظ PDF» بيطلع كل كارت في صفحة بمقاس 8.6×5.3 سم', 'good');
+  }catch(err){
+    box.innerHTML = '';
+    scanMsg(err.message, 'bad');
+  }
 }
 
 async function scanPrintCards(){
   try{
-    const tokens = await scanLoadTokens();
-    const centerName = STATE.data.center.name;
-    document.getElementById('printCards').innerHTML = tokens.map(t=>`
-      <div class="qr-card">
-        <div class="qr-center">${centerName}</div>
-        <div class="qr-name">${t.name}</div>
-        <div class="qr-stage">${t.stage || ''}</div>
-        <div class="qr-img">${qrSvg(t.token)}</div>
-        <div class="qr-code">${t.token}</div>
-      </div>`).join('');
+    const cards = await scanLoadCards();
+    const centerName = (STATE.data.center && STATE.data.center.name) || '';
+    document.getElementById('printCards').innerHTML = cardsHtml(centerName, cards);
     window.print();
   }catch(err){
     scanMsg(err.message, 'bad');
   }
 }
 
-document.getElementById('scanStart').addEventListener('click', scanStart);
-document.getElementById('scanStop').addEventListener('click', scanStop);
-document.getElementById('scanPrint').addEventListener('click', scanPrintCards);
-document.getElementById('scanManualGo').addEventListener('click', ()=>{
+document.getElementById('scanStart').onclick = scanStart;
+document.getElementById('scanStop').onclick = scanStop;
+document.getElementById('scanPrint').onclick = scanPrintCards;
+document.getElementById('scanPreview').onclick = scanRenderCards;
+document.getElementById('scanManualGo').onclick = ()=>{
   const v = document.getElementById('scanManual').value;
-  if(!v.trim()){ scanMsg('اكتب الرمز الأول', 'bad'); return; }
+  if(!v.trim()){ scanMsg('اكتب الرقم الأول', 'bad'); return; }
   scanHandle(v.trim());
-});
-document.getElementById('scanManual').addEventListener('keydown', (e)=>{
+};
+document.getElementById('scanManual').onkeydown = (e)=>{
   if(e.key === 'Enter'){ document.getElementById('scanManualGo').click(); }
-});
+};
 
 // ============== المتأخرات (غير المدفوع) ==============
 function dueAmount_(x){ return Number(x['المبلغ (ج.م)']||0); }
