@@ -6,10 +6,7 @@
 <title>بوابة إدارة المركز — EduPro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700;800&family=Tajawal:wght@400;500;700&family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="jsQR.min.js"></script>
-<script src="qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#F6F0E4; --surface:#FFFFFF; --surface-2:#FBF6EC; --border:#E3D7BE;
@@ -104,9 +101,9 @@
   .brand-omar .brand-logo{display:block;height:70px;width:auto;}
   .brand-omar header.top h1{font-size:0;line-height:0;}
   @media(max-width:560px){ .card{overflow-x:auto;-webkit-overflow-scrolling:touch;} .card table{min-width:540px;} }
-  /* خط Cairo لمركز عمر افندي فقط (الشعار يحتفظ بخطه) */
+  /* خط Tajawal لمركز عمر افندي فقط (الشعار يحتفظ بخطه) */
   :root.brand-omar body, :root.brand-omar h1, :root.brand-omar h2, :root.brand-omar h3, :root.brand-omar .font-display, :root.brand-omar .stat .num,
-  :root.brand-omar button, :root.brand-omar input, :root.brand-omar select, :root.brand-omar textarea, :root.brand-omar table, :root.brand-omar label{font-family:'Cairo','Tajawal',sans-serif !important;}
+  :root.brand-omar button, :root.brand-omar input, :root.brand-omar select, :root.brand-omar textarea, :root.brand-omar table, :root.brand-omar label{font-family:'Tajawal',sans-serif !important;}
   :root.brand-omar h2, :root.brand-omar h3{font-weight:800;}
   /* لمسة 3D: عنوان بارز بحرف أسود وحافة ذهبية */
   :root.brand-omar h2, :root.brand-omar h3, :root.brand-omar .font-display{
@@ -139,7 +136,7 @@
 
   /* ===== تقرير شهري ===== */
   #printReport{display:none;}
-  .rep{background:#fff;color:#111;border:1px solid #C9A227;border-radius:10px;overflow:hidden;font-family:'Cairo','Tajawal',sans-serif;}
+  .rep{background:#fff;color:#111;border:1px solid #C9A227;border-radius:10px;overflow:hidden;font-family:'Tajawal',sans-serif;}
   .rep-head{background:#0B0B0C;color:#F6E3A8;padding:12px 16px;border-bottom:3px solid #C9A227;display:flex;justify-content:space-between;align-items:center;gap:10px;}
   .rep-head .t{font-size:18px;font-weight:800;}.rep-head .m{font-size:13px;opacity:.9;}
   .rep-body{padding:12px 16px;}
@@ -186,6 +183,13 @@
     #printReport .rep{border:none;border-radius:0;}
     #printReport .rep-head,#printReport .rep th,#printReport .rep .sum div{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   }
+
+  .bars{display:grid;gap:8px;margin-top:6px;}
+  .barRow{display:grid;grid-template-columns:96px 1fr 30px;align-items:center;gap:8px;font-size:13px;}
+  .barLbl{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .barTrack{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;height:14px;overflow:hidden;}
+  .barFill{height:100%;border-radius:6px;background:var(--accent);}
+  .barVal{font-weight:800;text-align:left;direction:ltr;}
 </style>
 </head>
 <body>
@@ -355,22 +359,28 @@ async function boot(){
     return;
   }
   STATE.code = code;
+  const cached = cacheLoad();
+  if(cached && cached.center){ showApp(); }   // فتح فوري بآخر بيانات محفوظة
   try{
     const res = await apiGet({ code });
     if(res.status !== 'ok'){
-      showLoginError(res.message || 'حدث خطأ');
+      if(!cached) showLoginError(res.message || 'حدث خطأ');
       return;
     }
     STATE.data = res.result;
-    document.getElementById('loginScreen').classList.add('hidden');
-    document.getElementById('appScreen').classList.remove('hidden');
-    document.getElementById('centerName').textContent = STATE.data.center.name;
-    applyBrand();
-    document.getElementById('centerPlanBadge').textContent = STATE.data.center.plan + ' • ' + STATE.data.center.status;
-    renderAll();
+    showApp();
+    cacheSave();
   }catch(err){
-    showLoginError('تعذر الاتصال بالسيرفر: ' + err.message);
+    if(!cached) showLoginError('تعذر الاتصال بالسيرفر: ' + err.message);
   }
+}
+function showApp(){
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('appScreen').classList.remove('hidden');
+  document.getElementById('centerName').textContent = STATE.data.center.name;
+  applyBrand();
+  document.getElementById('centerPlanBadge').textContent = STATE.data.center.plan + ' • ' + STATE.data.center.status;
+  renderAll();
 }
 function showLoginError(msg){
   const box = document.getElementById('loginError');
@@ -380,20 +390,28 @@ function showLoginError(msg){
 
 async function refreshData(){
   const res = await apiGet({ code: STATE.code });
-  if(res.status === 'ok') STATE.data = res.result;
+  if(res.status === 'ok'){ STATE.data = res.result; cacheSave(); }
   renderAll();
 }
 
-function renderAll(){
-  renderOverview();
-  renderStudents();
-  renderAttendance();
-  renderScan();
-  renderEvaluations();
-  renderDues();
-  renderComms();
-  renderSettings();
+// كل تاب بيترسم لما يتفتح بس — بدل ما نرسم ٨ تابات في كل تحديث
+const TAB_RENDER = {
+  overview: renderOverview, students: renderStudents, attendance: renderAttendance,
+  scan: renderScan, evaluations: renderEvaluations, dues: renderDues,
+  comms: renderComms, settings: renderSettings
+};
+let ACTIVE_TAB = 'overview';
+function renderTab(t){
+  const fn = TAB_RENDER[t];
+  if(!fn || !STATE.data) return;
+  fn();
 }
+function renderAll(){ renderTab(ACTIVE_TAB); }
+
+// آخر نسخة من بيانات المركز بتتحفظ على الجهاز، فالصفحة بتفتح فورًا وبعدها تتحدث
+function cacheKey(){ return 'edupro_portal_' + STATE.code; }
+function cacheSave(){ try{ localStorage.setItem(cacheKey(), JSON.stringify(STATE.data)); }catch(e){} }
+function cacheLoad(){ try{ const s = localStorage.getItem(cacheKey()); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
 
 
 // ============== إضافة طلاب بالجملة ==============
@@ -535,6 +553,9 @@ document.getElementById('mainTabs').addEventListener('click', (e)=>{
   ['overview','students','attendance','scan','evaluations','dues','comms','settings'].forEach(t=>{
     document.getElementById('tab-'+t).classList.toggle('hidden', t !== btn.dataset.tab);
   });
+  ACTIVE_TAB = btn.dataset.tab;
+  if(ACTIVE_TAB === 'scan') scanEnsureLibs().catch(()=>{});
+  renderTab(ACTIVE_TAB);
 });
 
 // ============== نظرة عامة ==============
@@ -553,6 +574,8 @@ function renderOverview(){
   });
 
   const el = document.getElementById('tab-overview');
+  const maxCount = Math.max(1, ...Object.values(stageCounts));
+  const barColor = window.BRAND_CHART || 'var(--accent)';
   el.innerHTML = `
     <div class="grid-stats">
       <div class="stat"><div class="num">${totalStudents}</div><div class="lbl">إجمالي الطلاب</div></div>
@@ -562,19 +585,14 @@ function renderOverview(){
     </div>
     <div class="card">
       <h3>توزيع الطلاب حسب المرحلة</h3>
-      <canvas id="stageChart" height="140"></canvas>
+      <div class="bars">${Object.entries(stageCounts).map(([k,v])=>`
+        <div class="barRow">
+          <span class="barLbl">${bkEsc(k)}</span>
+          <div class="barTrack"><div class="barFill" style="width:${Math.round(v/maxCount*100)}%;background:${barColor};"></div></div>
+          <span class="barVal">${v}</span>
+        </div>`).join('')}</div>
     </div>
   `;
-  const ctx = document.getElementById('stageChart');
-  if(branchChart) branchChart.destroy();
-  branchChart = new Chart(ctx, {
-    type:'bar',
-    data:{
-      labels: Object.keys(stageCounts),
-      datasets:[{ label:'عدد الطلاب', data: Object.values(stageCounts), backgroundColor:(window.BRAND_CHART?getComputedStyle(document.documentElement).getPropertyValue('--accent').trim():'#6B1E2A'), borderRadius:4 }]
-    },
-    options:{ plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:true, ticks:{precision:0} } } }
-  });
 }
 
 // ============== الطلاب ==============
@@ -1053,6 +1071,27 @@ async function editSubjectFee(subjectName, currentFee){
 }
 
 // ============== الحضور بالـQR ==============
+
+// ============== تحميل مكتبات الـQR عند الحاجة بس ==============
+let SCAN_LIBS = null;
+function loadScript(src){
+  return new Promise((res, rej) => {
+    const el = document.createElement('script');
+    el.src = src;
+    el.onload = () => res(true);
+    el.onerror = () => rej(new Error('تعذر تحميل ' + src));
+    document.head.appendChild(el);
+  });
+}
+function scanEnsureLibs(){
+  if(SCAN_LIBS) return SCAN_LIBS;
+  const jobs = [];
+  if(typeof jsQR !== 'function') jobs.push(loadScript('jsQR.min.js'));
+  if(typeof qrcode !== 'function') jobs.push(loadScript('qrcode.min.js'));
+  SCAN_LIBS = Promise.all(jobs);
+  return SCAN_LIBS;
+}
+
 // ============== الحضور بالـQR (رمز قصير 4 أرقام + كارت الطالب) ==============
 // الـQR فيه الرمز القصير بس (مثال: 4821). كاميرا الموبايل بتقراه كنص، مفيش لينك بيفتح.
 // تسجيل الحضور من السيرفر مرفوض إلا برمز المدرس (PIN) المحفوظ على الجهاز ده.
@@ -1182,6 +1221,7 @@ async function scanHandle(raw){
 }
 
 async function scanStart(){
+  try{ await scanEnsureLibs(); }catch(e){ scanMsg('تعذر تحميل مكتبة القراءة: ' + e.message, 'bad'); return; }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     scanMsg('المتصفح ده مش بيدعم الكاميرا. استخدم إدخال الرقم يدويًا تحت.', 'bad');
     return;
@@ -1300,6 +1340,7 @@ function cardsHtml(centerName, cards){
 }
 
 async function scanRenderCards(){
+  try{ await scanEnsureLibs(); }catch(e){ scanMsg('تعذر تحميل مكتبة الكروت: ' + e.message, 'bad'); return; }
   const box = document.getElementById('cardPreview');
   if(!box) return;
   box.innerHTML = '<p class="muted">بيجهز الكروت…</p>';
@@ -1315,6 +1356,7 @@ async function scanRenderCards(){
 }
 
 async function scanPrintCards(){
+  try{ await scanEnsureLibs(); }catch(e){ scanMsg('تعذر تحميل مكتبة الكروت: ' + e.message, 'bad'); return; }
   try{
     const cards = await scanLoadCards();
     const centerName = (STATE.data.center && STATE.data.center.name) || '';
