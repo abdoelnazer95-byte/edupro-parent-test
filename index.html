@@ -360,7 +360,7 @@ async function boot(){
   }
   STATE.code = code;
   const cached = cacheLoad();
-  if(cached && cached.center){ showApp(); }   // فتح فوري بآخر بيانات محفوظة
+  if(cached && cached.center){ STATE.data = cached; showApp(); }   // فتح فوري بآخر بيانات محفوظة
   try{
     const res = await apiGet({ code });
     if(res.status !== 'ok'){
