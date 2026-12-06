@@ -736,10 +736,10 @@ function renderStudents(){
         </div>
         <button class="btn gold" type="submit">تأكيد الاشتراك</button>
         <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
-          <p class="muted" style="margin:0 0 6px;font-size:12px;">باكدج = كل مواد المركز بسعر واحد شهري، والسعر بيتوزّع على المواد بالتساوي.</p>
+          <p class="muted" style="margin:0 0 6px;font-size:12px;">باكدج = كل مواد المرحلة بسعر واحد شهري، والسعر بيتوزّع على المواد بالتساوي.</p>
           <div class="row cols-2">
             <div><label>إجمالي الباكدج (ج.م)</label><input id="en_pkg_total" type="number" placeholder="مثال: 1200"></div>
-            <div style="align-self:flex-end;"><button class="btn" type="button" id="en_pkg_btn">تسجيل باكدج — جميع المواد</button></div>
+            <div style="align-self:flex-end;"><button class="btn" type="button" id="en_pkg_btn">تسجيل باكدج — كل مواد المرحلة</button></div>
           </div>
         </div>
       </form>
@@ -785,8 +785,9 @@ function renderStudents(){
     const sid = document.getElementById('en_studentId').value;
     const sname = document.getElementById('en_studentName').value;
     if(!total || total <= 0){ alert('اكتب إجمالي الباكدج الأول'); return; }
-    const subs = d.subjects.map(x=>x['اسم المادة']);
-    if(!subs.length){ alert('مفيش مواد متسجلة في المركز'); return; }
+    const st = d.students.find(x=>x['كود الطالب']===sid);
+    const subs = subjectsForStage(st ? st['المرحلة'] : '').map(x=>x['اسم المادة']);
+    if(!subs.length){ alert('مفيش مواد متسجلة للمرحلة دي — ضيفها من الإعدادات'); return; }
     const per = Math.round(total / subs.length);
     const ok = confirm('هيتسجل ' + subs.length + ' مادة للطالب ' + sname + '\nالإجمالي ' + total + ' ج.م (' + per + ' ج.م للمادة تقريبًا).\nنكمّل؟');
     if(!ok) return;
@@ -804,11 +805,27 @@ async function deleteStudent(studentId, studentName){
   await apiPost({ action:'deleteStudent', code: STATE.code, studentId, studentName });
   refreshData();
 }
+
+function subjectsForStage(stage){
+  const d = STATE.data;
+  const key = String(stage||'').trim();
+  return (d.subjects||[]).filter(x=>{
+    const sStage = String(x['المرحلة']||'').trim();
+    if(!sStage) return true;          // مادة لكل المراحل
+    if(!key) return true;             // لسه مش عارف المرحلة
+    return sStage === key;
+  });
+}
 function openEnroll(studentId, studentName){
   document.getElementById('enrollBox').classList.remove('hidden');
   document.getElementById('enrollTitle').textContent = 'تسجيل مادة — ' + studentName;
   document.getElementById('en_studentId').value = studentId;
   document.getElementById('en_studentName').value = studentName;
+  const st = STATE.data.students.find(x=>x['كود الطالب']===studentId);
+  const subs = subjectsForStage(st ? st['المرحلة'] : '');
+  const sel = document.getElementById('en_subject');
+  sel.innerHTML = subs.map(x=>`<option value="${x['اسم المادة']}" data-price="${x['السعر الشهري المقترح (ج.م)']||''}">${x['اسم المادة']}</option>`).join('') || '<option value="">لا يوجد مواد للمرحلة</option>';
+  document.getElementById('en_price').value = sel.selectedOptions[0]?.dataset.price || '';
   document.getElementById('enrollBox').scrollIntoView({behavior:'smooth'});
 }
 
@@ -1170,12 +1187,14 @@ function renderSettings(){
     </div>
     <div class="card">
       <h3>المواد الدراسية</h3>
+      <p class="muted" style="margin-top:-6px;">كل مرحلة موادها لوحدها، وإنت اللي بتكتب اسم المادة وسعرها. المادة اللي من غير مرحلة بتظهر لكل المراحل.</p>
       <div class="row cols-3">
-        <div><input id="subject_new" placeholder="اسم المادة"></div>
-        <div><input id="subject_price" type="number" placeholder="السعر الشهري المقترح"></div>
-        <div><button class="btn" id="subject_add" type="button">إضافة مادة</button></div>
+        <div><label>المرحلة</label><select id="subj_stage"><option value="">لكل المراحل</option>${d.stages.map(x=>`<option value="${x['اسم المرحلة']}">${x['اسم المرحلة']}</option>`).join('')}</select></div>
+        <div><label>اسم المادة</label><input id="subject_new" placeholder="مثال: عربي"></div>
+        <div><label>السعر الشهري (ج.م)</label><input id="subject_price" type="number" placeholder="مثال: 250"></div>
       </div>
-      <ul>${d.subjects.map(subjRow).join('') || '<li class="muted">لا يوجد مواد بعد</li>'}</ul>
+      <button class="btn" id="subject_add" type="button">إضافة مادة</button>
+      <div id="subj_list" style="margin-top:12px;"></div>
     </div>
   `;
   document.getElementById('stage_add').addEventListener('click', async ()=>{
@@ -1184,10 +1203,48 @@ function renderSettings(){
     await apiPost({ action:'addStage', code: STATE.code, stageName: val });
     refreshData();
   });
+  function renderSubjList(){
+    const stage = document.getElementById('subj_stage').value;
+    const list = d.subjects.filter(x=>{
+      const sStage = String(x['المرحلة']||'').trim();
+      if(!stage) return !sStage;
+      return sStage === stage;
+    });
+    document.getElementById('subj_list').innerHTML = list.length ? list.map(x=>{
+      const name = String(x['اسم المادة']||'');
+      const fee = x['السعر الشهري المقترح (ج.م)'] || 0;
+      const cnt = d.enrollments.filter(e=>e['المادة']===name && String(e['الحالة']||'نشط')==='نشط').length;
+      return `<div class="subj" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+        <input data-subj-name data-orig="${name}" value="${name}" style="flex:1;min-width:130px;">
+        <input data-subj-price type="number" value="${fee}" style="width:110px;" title="السعر الشهري">
+        <span class="muted" style="font-size:12px;">${cnt} مشترك</span>
+        <button class="btn sm gold" type="button" data-subj-save="1">حفظ</button>
+        <button class="btn sm" type="button" style="background:var(--critical);color:#fff;" data-subj-del="${name}">حذف</button>
+      </div>`;
+    }).join('') : '<p class="muted">مفيش مواد للمرحلة دي — ضيفها من فوق.</p>';
+  }
+  document.getElementById('subj_stage').addEventListener('change', renderSubjList);
+  renderSubjList();
+  document.getElementById('subj_list').addEventListener('click', async (e)=>{
+    const delName = e.target.getAttribute && e.target.getAttribute('data-subj-del');
+    if(delName){ deleteSubject(delName); return; }
+    if(!e.target.getAttribute || !e.target.getAttribute('data-subj-save')) return;
+    const row = e.target.closest('div');
+    const newName = row.querySelector('[data-subj-name]').value.trim();
+    const orig = row.querySelector('[data-subj-name]').getAttribute('data-orig');
+    const price = row.querySelector('[data-subj-price]').value;
+    if(!newName){ alert('اكتب اسم المادة'); return; }
+    const stage = document.getElementById('subj_stage').value;
+    const res = await apiPost({ action:'saveSubject', code: STATE.code, originalName: orig, subjectName: newName, defaultPrice: price, stage });
+    if(res.status !== 'ok'){ alert(res.message || 'حصل خطأ'); return; }
+    refreshData();
+  });
   document.getElementById('subject_add').addEventListener('click', async ()=>{
     const val = document.getElementById('subject_new').value.trim();
-    if(!val) return;
-    await apiPost({ action:'addSubject', code: STATE.code, subjectName: val, defaultPrice: document.getElementById('subject_price').value });
+    if(!val){ alert('اكتب اسم المادة'); return; }
+    const stage = document.getElementById('subj_stage').value;
+    const res = await apiPost({ action:'saveSubject', code: STATE.code, subjectName: val, defaultPrice: document.getElementById('subject_price').value, stage });
+    if(res.status !== 'ok'){ alert(res.message || 'حصل خطأ'); return; }
     refreshData();
   });
 }
