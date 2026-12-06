@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0B0B0C" />
+<title>مركز جديد — EduPro</title>
+<style>
+  :root{
+    --bg:#0B0B0C; --card:#15151A; --card2:#1B1B21; --line:#26262E;
+    --ink:#F5F1E6; --muted:#9A9488; --gold:#C9A227; --gold-soft:rgba(201,162,39,.12);
+    --good:#3FA46A; --bad:#E06A5A;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI","Tahoma","Noto Kufi Arabic","Arial",sans-serif;
+    line-height:1.6;
+    padding:calc(18px + env(safe-area-inset-top)) 16px calc(30px + env(safe-area-inset-bottom));
+  }
+  .wrap{max-width:640px;margin:0 auto}
+  header{margin-bottom:16px}
+  h1{font-size:25px;font-weight:800;margin:0 0 6px}
+  h1 .dot{color:var(--gold)}
+  .sub{color:var(--muted);font-size:13.5px;margin:0}
+  .rule{height:3px;width:52px;background:var(--gold);border-radius:99px;margin:13px 0 0}
+  .env{
+    display:inline-block;margin-top:12px;font-size:12px;color:var(--gold);
+    background:var(--gold-soft);border:1px solid rgba(201,162,39,.35);
+    padding:4px 10px;border-radius:99px;
+  }
+
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:16px;margin-top:16px;
+  }
+  label{display:block;font-size:13.5px;color:var(--muted);margin:14px 0 6px}
+  label.first{margin-top:0}
+  input,select{
+    width:100%;min-height:52px;padding:12px 14px;font-size:16px;
+    background:var(--card2);color:var(--ink);
+    border:1px solid var(--line);border-radius:12px;
+    font-family:inherit;
+  }
+  input[type="date"]{direction:ltr;text-align:right}
+  input:focus,select:focus{outline:none;border-color:var(--gold)}
+  .row{display:flex;gap:10px}
+  .row>div{flex:1;min-width:0}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+  button{
+    width:100%;min-height:54px;margin-top:18px;border:0;border-radius:14px;
+    font-family:inherit;font-size:17px;font-weight:800;cursor:pointer;
+    background:var(--gold);color:#141414;
+  }
+  button:disabled{opacity:.55}
+  button.ghost{
+    background:transparent;color:var(--ink);border:1px solid var(--line);
+    font-weight:700;font-size:15px;min-height:48px;
+  }
+
+  .msg{margin-top:14px;font-size:14px;border-radius:12px;padding:12px 14px;display:none}
+  .msg.err{display:block;background:rgba(224,106,90,.12);color:#F3B4AA;border:1px solid rgba(224,106,90,.35)}
+  .msg.ok{display:block;background:rgba(63,164,106,.12);color:#9FE0BB;border:1px solid rgba(63,164,106,.35)}
+
+  #result{display:none}
+  #result.show{display:block}
+  .done-head{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800}
+  .done-head .tick{
+    width:28px;height:28px;border-radius:50%;background:rgba(63,164,106,.18);
+    color:#9FE0BB;display:flex;align-items:center;justify-content:center;font-size:15px;
+  }
+  .code-chip{
+    display:inline-block;margin-top:14px;padding:8px 14px;border-radius:10px;
+    background:var(--gold-soft);border:1px solid rgba(201,162,39,.4);
+    color:var(--gold);font-family:ui-monospace,Menlo,monospace;
+    font-size:19px;font-weight:800;letter-spacing:1.5px;direction:ltr;
+  }
+  .linkbox{
+    margin-top:8px;padding:12px;border-radius:12px;background:var(--card2);
+    border:1px solid var(--line);word-break:break-all;
+    font-family:ui-monospace,Menlo,monospace;font-size:13px;direction:ltr;text-align:left;color:#DCD6C6;
+  }
+  .summary{margin-top:12px;font-size:13.5px;color:var(--muted);line-height:1.9}
+  .summary b{color:var(--ink);font-weight:700}
+  a.sheet-link{
+    display:block;margin-top:12px;color:var(--gold);font-size:14px;text-decoration:none;
+  }
+  footer{margin-top:26px;text-align:center;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>مركز جديد<span class="dot">.</span></h1>
+    <p class="sub">اسم المركز وبيانات الترخيص — والسيرفر يعمل الشيت والكود واللينك.</p>
+    <div class="rule"></div>
+    <div class="env" id="envBadge">—</div>
+  </header>
+
+  <div class="card" id="formCard">
+    <label class="first" for="f_name">اسم المركز *</label>
+    <input id="f_name" type="text" placeholder="مثال: سنتر النور" autocomplete="off" />
+
+    <label for="f_owner">اسم المسؤول</label>
+    <input id="f_owner" type="text" placeholder="اسم صاحب المركز" autocomplete="off" />
+
+    <label for="f_phone">رقم الهاتف / واتساب</label>
+    <input id="f_phone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="off" />
+
+    <div class="row">
+      <div>
+        <label for="f_plan">الباقة</label>
+        <select id="f_plan">
+          <option value="تجربة مجانية">تجربة مجانية</option>
+          <option value="الأساسية">الأساسية</option>
+          <option value="المتقدمة">المتقدمة</option>
+        </select>
+      </div>
+      <div>
+        <label for="f_price">قيمة الاشتراك (ج.م)</label>
+        <input id="f_price" type="number" min="0" step="50" value="0" inputmode="numeric" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="f_start">تاريخ التفعيل</label>
+        <input id="f_start" type="date" />
+      </div>
+      <div>
+        <label for="f_end">تاريخ الانتهاء</label>
+        <input id="f_end" type="date" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="f_grace">فترة السماح (أيام)</label>
+        <input id="f_grace" type="number" min="0" step="1" value="5" inputmode="numeric" />
+      </div>
+      <div>
+        <label for="f_code">كود يدوي (اختياري)</label>
+        <input id="f_code" type="text" placeholder="سيبها فاضية = تلقائي" autocomplete="off" />
+      </div>
+    </div>
+
+    <label for="f_secret">كلمة السر الإدارية *</label>
+    <input id="f_secret" type="password" placeholder="••••••••" autocomplete="current-password" />
+    <div class="hint">بتتكتب كل مرة، ومش بتتحفظ في الصفحة.</div>
+
+    <button id="btnCreate">إنشاء المركز</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="done-head"><span class="tick">✓</span> تم إنشاء المركز</div>
+    <div class="code-chip" id="r_code">—</div>
+    <div class="summary" id="r_summary"></div>
+
+    <label for="r_link">اللينك اللي تبعته للعميل</label>
+    <div class="linkbox" id="r_link">—</div>
+    <button id="btnCopy">نسخ اللينك</button>
+    <a class="sheet-link" id="r_sheet" href="#" target="_blank" rel="noopener">افتح شيت المركز ↗</a>
+
+    <button class="ghost" id="btnAgain">مركز جديد تاني</button>
+  </div>
+
+  <footer>EduPro — تسجيل مركز جديد</footer>
+</div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbySD79FBmgVl5lL_zzcuj_huadNkMfelIqpjKu8rLQOsArh8me6_H5eG6U6ZRfixUuG/exec';
+
+// اللينك بيتحسب من نفس مكان الصفحة، فالنسخة التجريبية بتطلع لينكات تجريبية والحقيقية حقيقية
+function portalBase(){
+  return location.origin + location.pathname.replace(/[^\/]*$/, '');
+}
+function portalLink(code, key){
+  return portalBase() + '#' + code + (key ? '&k=' + key : '');
+}
+function envLabel(){
+  if(location.pathname.indexOf('parent-test') >= 0) return 'النسخة التجريبية — اللينكات هنا للتجربة بس';
+  return 'البوابة الحقيقية';
+}
+
+const $ = id => document.getElementById(id);
+const msg = $('msg');
+
+function showMsg(kind, text){
+  msg.className = 'msg ' + kind;
+  msg.textContent = text;
+}
+function clearMsg(){
+  msg.className = 'msg';
+  msg.textContent = '';
+}
+function ymd(d){
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function fmtDate(v){
+  if(!v) return '';
+  const d = new Date(v);
+  if(isNaN(d.getTime())) return String(v);
+  return d.getFullYear() + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + String(d.getDate()).padStart(2,'0');
+}
+function copyText(text){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    return navigator.clipboard.writeText(text).then(()=>true).catch(()=>fallbackCopy(text));
+  }
+  return Promise.resolve(fallbackCopy(text));
+}
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch(e) {}
+  document.body.removeChild(ta);
+  return ok;
+}
+
+async function createCenter(){
+  clearMsg();
+  const name = $('f_name').value.trim();
+  const secret = $('f_secret').value;
+  const start = $('f_start').value;
+  const end = $('f_end').value;
+  if(!name){ showMsg('err','اكتب اسم المركز الأول'); $('f_name').focus(); return; }
+  if(!secret){ showMsg('err','اكتب كلمة السر الإدارية'); $('f_secret').focus(); return; }
+  if(!start || !end){ showMsg('err','حدّد تاريخ التفعيل وتاريخ الانتهاء'); return; }
+  if(!(new Date(end) > new Date(start))){ showMsg('err','تاريخ الانتهاء لازم يكون بعد تاريخ التفعيل'); return; }
+
+  const payload = {
+    action:'createCenter',
+    adminSecret: secret,
+    name: name,
+    ownerName: $('f_owner').value.trim(),
+    phone: $('f_phone').value.trim(),
+    plan: $('f_plan').value,
+    price: Number($('f_price').value || 0),
+    activationDate: start,
+    expiryDate: end,
+    graceDays: Number($('f_grace').value || 5)
+  };
+  const manualCode = $('f_code').value.trim().toUpperCase();
+  if(manualCode) payload.code = manualCode;
+
+  const btn = $('btnCreate');
+  btn.disabled = true;
+  btn.textContent = 'بيتعمل...';
+
+  try{
+    const res = await fetch(API_URL, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+
+    if(!res || res.status !== 'ok'){
+      showMsg('err', (res && res.message) || 'حصل خطأ — جرّب تاني');
+      return;
+    }
+
+    const r = res.result || {};
+    const link = portalLink(r.code, r.key);
+    $('r_code').textContent = r.code;
+    $('r_summary').innerHTML =
+      '<b>' + (r.name || name) + '</b><br>' +
+      'الباقة: <b>' + (r.plan || '') + '</b> — الاشتراك: <b>' + (r.price || 0) + ' ج.م</b><br>' +
+      'من <b>' + fmtDate(r.activationDate) + '</b> إلى <b>' + fmtDate(r.expiryDate) + '</b>' +
+      ' — سماح <b>' + (payload.graceDays) + ' يوم</b>';
+    $('r_link').textContent = link;
+    $('r_sheet').href = r.spreadsheetUrl || '#';
+    $('r_sheet').style.display = r.spreadsheetUrl ? 'block' : 'none';
+
+    $('f_secret').value = '';
+    $('formCard').style.display = 'none';
+    $('result').classList.add('show');
+    window.scrollTo(0, 0);
+  }catch(err){
+    showMsg('err','تعذر الاتصال بالسيرفر: ' + err.message);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = 'إنشاء المركز';
+  }
+}
+
+$('btnCreate').addEventListener('click', createCenter);
+$('btnCopy').addEventListener('click', async () => {
+  const ok = await copyText($('r_link').textContent);
+  const b = $('btnCopy');
+  b.textContent = ok ? 'تم النسخ ✓' : 'حدّد اللينك وانسخه يدوي';
+  setTimeout(()=>{ b.textContent = 'نسخ اللينك'; }, 1800);
+});
+$('btnAgain').addEventListener('click', () => {
+  $('result').classList.remove('show');
+  $('formCard').style.display = 'block';
+  ['f_name','f_owner','f_phone','f_code','f_secret'].forEach(id => $(id).value = '');
+  $('f_price').value = 0;
+  $('f_plan').value = 'تجربة مجانية';
+  $('f_grace').value = 5;
+  setDates();
+  clearMsg();
+  $('f_name').focus();
+});
+
+function setDates(){
+  const today = new Date();
+  const later = new Date(today.getTime() + 30 * 86400000);
+  $('f_start').value = ymd(today);
+  $('f_end').value = ymd(later);
+}
+
+(function init(){
+  $('envBadge').textContent = envLabel();
+  setDates();
+})();
+</script>
+</body>
+</html>
