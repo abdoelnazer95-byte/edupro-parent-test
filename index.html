@@ -323,7 +323,7 @@
 function monthStr_(v){ return String(v || '').slice(0, 7); }
 const API_URL = 'https://script.google.com/macros/s/AKfycbySD79FBmgVl5lL_zzcuj_huadNkMfelIqpjKu8rLQOsArh8me6_H5eG6U6ZRfixUuG/exec';
 
-let STATE = { code:'', data:null };
+let STATE = { code:'', key:'', data:null };
 const BRANDS = {
   'CTR_002': { cls:'brand-omar', logo: "<svg class=\"brand-logo\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"60 0 280 166\" height=\"52\" role=\"img\" aria-label=\"\u0639\u0645\u0631 \u0627\u0641\u0646\u062f\u064a\">\n\n<g transform=\"translate(196 30) rotate(-5 0 40)\">\n  <path d=\"M-38 62 L-29 10 Q0 1 29 10 L38 62 Q0 71 -38 62Z\" fill=\"#C9A227\"/>\n  <path d=\"M-38 62 L-36 50 Q0 59 36 50 L38 62 Q0 71 -38 62Z\" fill=\"#8A6A18\"/>\n  <ellipse cx=\"0\" cy=\"10\" rx=\"29\" ry=\"5.5\" fill=\"#A98420\"/>\n  <path d=\"M-33 40 Q0 48 33 40\" fill=\"none\" stroke=\"#F0DFA8\" stroke-width=\"2\" opacity=\".9\"/>\n  <path d=\"M0 10 Q30 8 42 30 Q46 42 44 56\" fill=\"none\" stroke=\"#F5E9C8\" stroke-width=\"2.2\" stroke-linecap=\"round\"/>\n  <path d=\"M44 54 L39 76 M44 54 L42 78 M44 54 L44 79 M44 54 L46 78 M44 54 L49 76\" stroke=\"#F5E9C8\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n  <circle cx=\"44\" cy=\"54\" r=\"3.4\" fill=\"#F5E9C8\"/>\n</g>\n<defs><linearGradient id=\"omarGold\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#F8E9BC\"/><stop offset=\".45\" stop-color=\"#DFBB6A\"/><stop offset=\"1\" stop-color=\"#A57F26\"/></linearGradient></defs><text x=\"200\" y=\"140\" text-anchor=\"middle\" font-family=\"'Aref Ruqaa','Noto Kufi Arabic','Noto Naskh Arabic',serif\" font-weight=\"800\" font-size=\"66\" fill=\"#5C4712\" transform=\"translate(0 4)\" opacity=\".9\">\u0639\u0645\u0631 \u0627\u0641\u0646\u062f\u064a</text><text x=\"200\" y=\"140\" text-anchor=\"middle\" font-family=\"'Aref Ruqaa','Noto Kufi Arabic','Noto Naskh Arabic',serif\" font-weight=\"800\" font-size=\"66\" fill=\"url(#omarGold)\">\u0639\u0645\u0631 \u0627\u0641\u0646\u062f\u064a</text>\n<rect x=\"132\" y=\"154\" width=\"136\" height=\"3\" rx=\"1.5\" fill=\"#C9A227\"/>\n\n</svg>", chart:'#111111' }
 };
@@ -345,10 +345,12 @@ function applyBrand(){
 function apiGet(params){
   // كسر الكاش: من غير كده المتصفح بيرجع نفس بيانات الحضور القديمة بعد المسح
   const p = Object.assign({}, params, { _t: Date.now() });
+  if(STATE.key) p.k = STATE.key;
   const qs = new URLSearchParams(p).toString();
   return fetch(`${API_URL}?${qs}`, { cache: 'no-store' }).then(r=>r.json());
 }
 function apiPost(payload){
+  if(STATE.key && !payload.key) payload.key = STATE.key;
   return fetch(API_URL, {
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=utf-8'},
@@ -365,16 +367,33 @@ function todayStr(){
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 
+function keyStoreKey(code){ return 'edupro_key_' + code; }
+function readKeyFor(code){
+  try{ return localStorage.getItem(keyStoreKey(code)) || ''; }catch(e){ return ''; }
+}
+function saveKeyFor(code, key){
+  try{ if(key) localStorage.setItem(keyStoreKey(code), key); }catch(e){}
+}
+
 async function boot(){
   const hash = decodeURIComponent(window.location.hash.slice(1) || '');
   if(hash.indexOf('p=') === 0){
     return parentBoot(hash.slice(2).trim());
   }
-  const code = hash;
+  // اللينك ممكن يبقى #CTR_003&k=xxxxxxxx — المفتاح بيتحفظ على الجهاز أول مرة
+  const parts = hash.split('&');
+  const code = (parts[0] || '').trim();
+  let key = '';
+  parts.slice(1).forEach(function(p){
+    const kv = p.split('=');
+    if(kv[0] === 'k') key = (kv[1] || '').trim();
+  });
   if(!code){
     showLoginError('مفقود كود المركز من الرابط.');
     return;
   }
+  if(key) saveKeyFor(code, key); else key = readKeyFor(code);
+  STATE.key = key;
   STATE.code = code;
   const cached = cacheLoad();
   if(cached && cached.center){ STATE.data = cached; showApp(); }   // فتح فوري بآخر بيانات محفوظة
@@ -675,7 +694,9 @@ function renderStudents(){
   const rows = d.students.map(s=>{
     const enrollments = d.enrollments.filter(e=>e['كود الطالب']===s['كود الطالب']);
     const subjectsList = enrollments.map(e=>`${e['المادة']} (${e['السعر الشهري (ج.م)']} ج.م)`).join('، ') || '—';
-    const isPkg = d.subjects.length > 0 && enrollments.length >= d.subjects.length;
+    const stageSubs = subjectsForStage(s['المرحلة']);
+    const hasPkgRow = enrollments.some(e=>/^جميع/.test(String(e['المادة']||'').trim()));
+    const isPkg = hasPkgRow || (stageSubs.length > 0 && enrollments.length >= stageSubs.length);
     const typePill = isPkg ? '<span class="pill gold">باكدج</span>' : (enrollments.length ? '<span class="pill">مواد</span>' : '<span class="pill bad">بدون مواد</span>');
     return `<tr>
       <td>${s['اسم الطالب']}</td>
