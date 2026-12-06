@@ -675,9 +675,12 @@ function renderStudents(){
   const rows = d.students.map(s=>{
     const enrollments = d.enrollments.filter(e=>e['كود الطالب']===s['كود الطالب']);
     const subjectsList = enrollments.map(e=>`${e['المادة']} (${e['السعر الشهري (ج.م)']} ج.م)`).join('، ') || '—';
+    const isPkg = d.subjects.length > 0 && enrollments.length >= d.subjects.length;
+    const typePill = isPkg ? '<span class="pill gold">باكدج</span>' : (enrollments.length ? '<span class="pill">مواد</span>' : '<span class="pill bad">بدون مواد</span>');
     return `<tr>
       <td>${s['اسم الطالب']}</td>
       <td>${s['المرحلة']||'—'}</td>
+      <td>${typePill}</td>
       <td>${s['رقم هاتف ولي الأمر']||'—'}</td>
       <td>${subjectsList}</td>
       <td style="white-space:nowrap;">
@@ -717,8 +720,8 @@ function renderStudents(){
       <h3>قائمة الطلاب</h3>
       <div style="overflow-x:auto;">
       <table>
-        <thead><tr><th>الاسم</th><th>المرحلة</th><th>هاتف ولي الأمر</th><th>المواد المشترك بها</th><th></th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="5" class="muted">لا يوجد طلاب بعد</td></tr>'}</tbody>
+        <thead><tr><th>الاسم</th><th>المرحلة</th><th>النوع</th><th>هاتف ولي الأمر</th><th>المواد المشترك بها</th><th></th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="6" class="muted">لا يوجد طلاب بعد</td></tr>'}</tbody>
       </table>
       </div>
     </div>
@@ -732,6 +735,13 @@ function renderStudents(){
           <div><label>السعر الشهري (ج.م)</label><input id="en_price" type="number"></div>
         </div>
         <button class="btn gold" type="submit">تأكيد الاشتراك</button>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
+          <p class="muted" style="margin:0 0 6px;font-size:12px;">باكدج = كل مواد المركز بسعر واحد شهري، والسعر بيتوزّع على المواد بالتساوي.</p>
+          <div class="row cols-2">
+            <div><label>إجمالي الباكدج (ج.م)</label><input id="en_pkg_total" type="number" placeholder="مثال: 1200"></div>
+            <div style="align-self:flex-end;"><button class="btn" type="button" id="en_pkg_btn">تسجيل باكدج — جميع المواد</button></div>
+          </div>
+        </div>
       </form>
     </div>
   `;
@@ -769,6 +779,24 @@ function renderStudents(){
     document.getElementById('enrollBox').classList.add('hidden');
     refreshData();
   });
+
+  document.getElementById('en_pkg_btn').addEventListener('click', async ()=>{
+    const total = Number(document.getElementById('en_pkg_total').value || 0);
+    const sid = document.getElementById('en_studentId').value;
+    const sname = document.getElementById('en_studentName').value;
+    if(!total || total <= 0){ alert('اكتب إجمالي الباكدج الأول'); return; }
+    const subs = d.subjects.map(x=>x['اسم المادة']);
+    if(!subs.length){ alert('مفيش مواد متسجلة في المركز'); return; }
+    const per = Math.round(total / subs.length);
+    const ok = confirm('هيتسجل ' + subs.length + ' مادة للطالب ' + sname + '\nالإجمالي ' + total + ' ج.م (' + per + ' ج.م للمادة تقريبًا).\nنكمّل؟');
+    if(!ok) return;
+    for(let i=0;i<subs.length;i++){
+      const price = (i === subs.length-1) ? (total - per*(subs.length-1)) : per;
+      await apiPost({ action:'enrollStudent', code: STATE.code, studentId: sid, studentName: sname, subject: subs[i], monthlyPrice: price });
+    }
+    document.getElementById('enrollBox').classList.add('hidden');
+    refreshData();
+  });
 }
 async function deleteStudent(studentId, studentName){
   const sure = confirm(`متأكد إنك عايز تمسح الطالب "${studentName}"؟\nهيتمسح معاه: اشتراكاته، حضوره، تقييماته، ومستحقاته. الإجراء ده مش قابل للتراجع.`);
@@ -792,7 +820,8 @@ function renderAttendance(){
   el.innerHTML = `
     <div class="card">
       <h3>تسجيل حضور</h3>
-      <div class="row cols-2">
+      <div class="row cols-3">
+        <div><label>المرحلة</label><select id="att_stage"><option value="">كل المراحل</option>${d.stages.map(x=>`<option value="${x['اسم المرحلة']}">${x['اسم المرحلة']}</option>`).join('')}</select></div>
         <div><label>المادة</label><select id="att_subject">${subjectOptions}</select></div>
         <div><label>التاريخ</label><input id="att_date" type="date" value="${todayStr()}"></div>
       </div>
@@ -803,15 +832,21 @@ function renderAttendance(){
       <h3>آخر سجلات الحضور</h3>
       <div style="overflow-x:auto;">
       <table>
-        <thead><tr><th>الطالب</th><th>المادة</th><th>التاريخ</th><th>الحالة</th></tr></thead>
-        <tbody>${d.attendance.slice(-15).reverse().map(a=>`<tr><td>${a['اسم الطالب']}</td><td>${a['المادة']}</td><td>${a['التاريخ']}</td><td><span class="pill ${a['الحالة']==='حاضر'?'good':'bad'}">${a['الحالة']}</span></td></tr>`).join('') || '<tr><td colspan="4" class="muted">لا يوجد سجلات بعد</td></tr>'}</tbody>
+        <thead><tr><th>الطالب</th><th>المادة</th><th>التاريخ</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>${d.attendance.slice(-15).reverse().map(a=>`<tr><td>${a['اسم الطالب']}</td><td>${a['المادة']}</td><td>${a['التاريخ']}</td><td><span class="pill ${a['الحالة']==='حاضر'?'good':'bad'}">${a['الحالة']}</span></td><td><button class="btn sm" style="background:var(--critical);color:#fff;" onclick="deleteAttendanceRow('${a['كود الطالب']}','${a['المادة']}','${a['التاريخ']}','${a['اسم الطالب']}')">مسح</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">لا يوجد سجلات بعد</td></tr>'}</tbody>
       </table>
       </div>
     </div>
   `;
   function renderList(){
     const subject = document.getElementById('att_subject').value;
-    const enrolled = d.enrollments.filter(e=>e['المادة']===subject);
+    const stage = document.getElementById('att_stage').value;
+    const enrolled = d.enrollments.filter(e=>{
+      if(e['المادة'] !== subject) return false;
+      if(!stage) return true;
+      const st = d.students.find(x=>x['كود الطالب']===e['كود الطالب']);
+      return st && st['المرحلة'] === stage;
+    });
     document.getElementById('att_list').innerHTML = enrolled.map(e=>`
       <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
         <span>${e['اسم الطالب']}</span>
@@ -823,6 +858,7 @@ function renderAttendance(){
     `).join('') || '<p class="muted">لا يوجد طلاب مشتركين في هذه المادة</p>';
   }
   document.getElementById('att_subject').addEventListener('change', renderList);
+  document.getElementById('att_stage').addEventListener('change', renderList);
   renderList();
 
   document.getElementById('att_submit').addEventListener('click', async ()=>{
@@ -837,6 +873,12 @@ function renderAttendance(){
     refreshData();
   });
 }
+async function deleteAttendanceRow(studentId, subject, date, studentName){
+  if(!confirm('تمسح تسجيل حضور ' + studentName + ' — ' + subject + ' بتاريخ ' + date + '؟')) return;
+  const res = await apiPost({ action:'deleteAttendance', code: STATE.code, studentId, subject, date });
+  if(res && res.status === 'ok'){ refreshData(); }
+  else { alert('مسح الحضور محتاج تحديث السيرفر — لسه مش مفعّل في نسخة التجربة.'); }
+}
 
 // ============== التقييمات ==============
 function gradeText(v){
@@ -846,41 +888,33 @@ function gradeText(v){
 }
 function renderEvaluations(){
   const d = STATE.data;
-  const studentOptions = d.students.map(s=>`<option value="${s['كود الطالب']}" data-name="${s['اسم الطالب']}">${s['اسم الطالب']}</option>`).join('');
+  const studentOptions = d.students.map(s=>`<option value="${s['كود الطالب']}" data-name="${s['اسم الطالب']}">${s['اسم الطالب']} — ${s['المرحلة']||''}</option>`).join('');
   const el = document.getElementById('tab-evaluations');
   el.innerHTML = `
     <div class="card">
-      <h3>تسجيل تقييم أسبوعي</h3>
-      <div class="row cols-2">
-        <div><label>الطالب</label><select id="ev_student">${studentOptions}</select></div>
-        <div><label>المادة</label><select id="ev_subject"></select></div>
-      </div>
+      <h3>تقييمات الطالب — كل مادة بأربع أسابيع</h3>
+      <p class="muted" style="margin-top:-6px;">طالب الباكدج بتفتح له كل مواده تلقائيًا، كل مادة صف و4 أسابيع أعمدة، ومجموع الشهر بيتحسب لوحده.</p>
       <div class="row cols-3">
+        <div><label>الطالب</label><select id="ev_student">${studentOptions}</select></div>
         <div><label>الشهر</label><input id="ev_month" value="${monthKey()}"></div>
-        <div><label>الأسبوع</label>
-          <select id="ev_week"><option value="1">الأسبوع 1</option><option value="2">الأسبوع 2</option><option value="3">الأسبوع 3</option><option value="4">الأسبوع 4</option></select>
-        </div>
-        <div><label>الدرجة</label>
-          <input id="ev_rating" type="number" step="any" inputmode="decimal" placeholder="اكتب الدرجة">
-        </div>
+        <div><label>الدرجة من</label><input id="ev_max" type="number" value="20"></div>
       </div>
-      <div class="row">
-        <div><label>التقييم الإجمالي للشهر (اختياري)</label>
-          <input id="ev_overall" type="number" step="any" inputmode="decimal" placeholder="اكتب الدرجة">
-        </div>
+      <div id="ev_grid" style="margin-top:12px;overflow-x:auto;"></div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="btn" id="ev_save">حفظ التقييمات</button>
+        <span class="muted" id="ev_hint" style="font-size:12px;"></span>
       </div>
-      <button class="btn" id="ev_submit">حفظ التقييم</button>
     </div>
     <div class="card">
       <h3>سجل التقييمات</h3>
       <div style="overflow-x:auto;">
       <table>
-        <thead><tr><th>الطالب</th><th>المادة</th><th>الشهر</th><th>أسبوع 1</th><th>أسبوع 2</th><th>أسبوع 3</th><th>أسبوع 4</th><th>الإجمالي</th></tr></thead>
+        <thead><tr><th>الطالب</th><th>المادة</th><th>الشهر</th><th>أسبوع 1</th><th>أسبوع 2</th><th>أسبوع 3</th><th>أسبوع 4</th><th>مجموع الشهر</th></tr></thead>
         <tbody>${d.evaluations.map(ev=>`<tr>
           <td>${ev['اسم الطالب']}</td><td>${ev['المادة']}</td><td>${monthStr_(ev['الشهر'])}</td>
           <td>${gradeText(ev['تقييم الأسبوع 1'])}</td><td>${gradeText(ev['تقييم الأسبوع 2'])}</td>
           <td>${gradeText(ev['تقييم الأسبوع 3'])}</td><td>${gradeText(ev['تقييم الأسبوع 4'])}</td>
-          <td><b>${gradeText(ev['التقييم الإجمالي للشهر'])}</b></td>
+          <td><b>${monthSum(ev)}</b></td>
         </tr>`).join('') || '<tr><td colspan="8" class="muted">لا يوجد تقييمات بعد</td></tr>'}</tbody>
       </table>
       </div>
@@ -910,39 +944,95 @@ function renderEvaluations(){
       </div>
     </div>
   `;
-  function refreshSubjects(){
-    const sid = document.getElementById('ev_student').value;
-    const subs = d.enrollments.filter(e=>e['كود الطالب']===sid).map(e=>e['المادة']);
-    document.getElementById('ev_subject').innerHTML = subs.map(s=>`<option value="${s}">${s}</option>`).join('') || '<option value="">لا يوجد مواد</option>';
-  }
-  document.getElementById('ev_student').addEventListener('change', refreshSubjects);
-  refreshSubjects();
 
-  document.getElementById('ev_submit').addEventListener('click', async ()=>{
-    const studentSelect = document.getElementById('ev_student');
-    const studentName = studentSelect.selectedOptions[0]?.dataset.name;
-    const ratingEl = document.getElementById('ev_rating');
-    const overallEl = document.getElementById('ev_overall');
-    const ratingRaw = String(ratingEl.value).trim();
-    if(ratingRaw === ''){ alert('اكتب الدرجة الأول'); ratingEl.focus(); return; }
-    const ratingNum = Number(ratingRaw);
-    if(!Number.isFinite(ratingNum)){ alert('اكتب الدرجة كرقم'); ratingEl.focus(); return; }
-    const overallRaw = String(overallEl.value).trim();
-    if(overallRaw !== ''){
-      const on = Number(overallRaw);
-      if(!Number.isFinite(on)){ alert('اكتب التقييم الإجمالي كرقم'); overallEl.focus(); return; }
+  function currentStudent(){
+    const sel = document.getElementById('ev_student');
+    return { id: sel.value, name: sel.selectedOptions[0]?.dataset.name || '' };
+  }
+  function monthOf(){ return document.getElementById('ev_month').value; }
+
+  function gridRows(){
+    const st = currentStudent();
+    const month = monthOf();
+    const subs = d.enrollments.filter(e=>e['كود الطالب']===st.id).map(e=>e['المادة']);
+    if(!subs.length){
+      document.getElementById('ev_grid').innerHTML = '<p class="muted">الطالب ده مش مسجل مواد لسه — سجّل له من تاب الطلاب.</p>';
+      document.getElementById('ev_hint').textContent = '';
+      return;
     }
-    await apiPost({
-      action:'recordEvaluation', code: STATE.code,
-      studentId: studentSelect.value, studentName,
-      subject: document.getElementById('ev_subject').value,
-      month: document.getElementById('ev_month').value,
-      week: document.getElementById('ev_week').value,
-      rating: ratingNum,
-      overallRating: overallRaw === '' ? '' : Number(overallRaw)
+    const isPkg = d.subjects.length > 0 && subs.length >= d.subjects.length;
+    document.getElementById('ev_hint').textContent = (isPkg ? 'باكدج — ' : '') + subs.length + ' مادة';
+    const rows = subs.map(sub=>{
+      const ev = d.evaluations.find(x=>x['كود الطالب']===st.id && String(x['المادة']).trim()===String(sub).trim() && monthStr_(x['الشهر'])===monthStr_(month)) || {};
+      const vals = [1,2,3,4].map(w=>ev['تقييم الأسبوع '+w]);
+      const cells = vals.map((v,i)=>`<td><input class="evCell" data-subject="${sub}" data-week="${i+1}" type="number" step="any" inputmode="decimal" value="${v===undefined||v===null||v===''?'':v}" style="width:76px;text-align:center;"></td>`).join('');
+      return `<tr><td>${sub}</td>${cells}<td><b class="evSum" data-subject="${sub}">${monthSum(ev)}</b></td></tr>`;
+    }).join('');
+    document.getElementById('ev_grid').innerHTML = `
+      <table>
+        <thead><tr><th>المادة</th><th>الأسبوع 1</th><th>الأسبوع 2</th><th>الأسبوع 3</th><th>الأسبوع 4</th><th>مجموع الشهر</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+    document.getElementById('ev_grid').addEventListener('input', recalcSums);
+    recalcSums();
+  }
+  function recalcSums(){
+    const bySubject = {};
+    document.querySelectorAll('#ev_grid .evCell').forEach(inp=>{
+      const sub = inp.dataset.subject;
+      bySubject[sub] = bySubject[sub] || 0;
+      const v = String(inp.value).trim();
+      if(v !== '') bySubject[sub] += Number(v) || 0;
     });
+    document.querySelectorAll('#ev_grid .evSum').forEach(el=>{
+      el.textContent = bySubject[el.dataset.subject] || 0;
+    });
+  }
+
+  document.getElementById('ev_student').addEventListener('change', gridRows);
+  document.getElementById('ev_month').addEventListener('change', gridRows);
+  gridRows();
+
+  document.getElementById('ev_save').addEventListener('click', async ()=>{
+    const st = currentStudent();
+    const month = monthOf();
+    if(!st.id){ alert('اختار طالب'); return; }
+    const cells = Array.from(document.querySelectorAll('#ev_grid .evCell'));
+    if(!cells.length){ alert('الطالب مش مسجل مواد'); return; }
+    const perSubject = {};
+    cells.forEach(inp=>{
+      const sub = inp.dataset.subject;
+      const w = Number(inp.dataset.week);
+      perSubject[sub] = perSubject[sub] || { weeks:{}, sum:0 };
+      const raw = String(inp.value).trim();
+      if(raw !== ''){ perSubject[sub].weeks[w] = Number(raw); perSubject[sub].sum += Number(raw) || 0; }
+    });
+    const btn = document.getElementById('ev_save');
+    btn.disabled = true; btn.textContent = 'بيتحفظ...';
+    let saved = 0;
+    for(const sub of Object.keys(perSubject)){
+      const weeks = perSubject[sub].weeks;
+      for(const w of Object.keys(weeks)){
+        await apiPost({
+          action:'recordEvaluation', code: STATE.code,
+          studentId: st.id, studentName: st.name, subject: sub,
+          month, week: Number(w), rating: weeks[w],
+          overallRating: perSubject[sub].sum
+        });
+        saved++;
+      }
+    }
+    btn.disabled = false; btn.textContent = 'حفظ التقييمات';
+    alert('تم حفظ ' + saved + ' خانة تقييم');
     refreshData();
   });
+}
+
+function monthSum(ev){
+  if(!ev) return 0;
+  let sum = 0;
+  [1,2,3,4].forEach(w=>{ const v = ev['تقييم الأسبوع '+w]; if(v !== '' && v !== null && v !== undefined) sum += Number(v) || 0; });
+  return sum;
 }
 
 // ============== المستحقات ==============
