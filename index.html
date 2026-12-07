@@ -588,8 +588,8 @@ document.getElementById('mainTabs').addEventListener('click', (e)=>{
   if(!btn) return;
   document.querySelectorAll('#mainTabs button').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  ['overview','students','attendance','scan','evaluations','dues','comms','settings'].forEach(t=>{
-    document.getElementById('tab-'+t).classList.toggle('hidden', t !== btn.dataset.tab);
+  document.querySelectorAll('section[id^="tab-"]').forEach(sec=>{
+    sec.classList.toggle('hidden', sec.id !== 'tab-' + btn.dataset.tab);
   });
   ACTIVE_TAB = btn.dataset.tab;
   if(ACTIVE_TAB === 'scan') scanEnsureLibs().catch(()=>{});
