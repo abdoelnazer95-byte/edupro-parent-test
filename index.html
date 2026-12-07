@@ -1218,9 +1218,8 @@ function renderGrades(){
   if(!GRADES.exam || !exams.some(x=>x.key===GRADES.exam)) GRADES.exam = exams[0].key;
   const ex = exams.filter(x=>x.key===GRADES.exam)[0];
   const students = (d.students||[]).filter(s=>!ex.stage || String(s['المرحلة']||'')===String(ex.stage));
-  const saved = gradesOf(ex.key);
   const valOf = id=>{
-    const hit = saved.filter(g=>String(g['كود الطالب'])===String(id))[0];
+    const hit = gradesOf(ex.key).filter(g=>String(g['كود الطالب'])===String(id))[0];
     return hit && hit['الدرجة'] !== '' && hit['الدرجة'] !== null && hit['الدرجة'] !== undefined ? hit['الدرجة'] : '';
   };
   el.innerHTML = `
