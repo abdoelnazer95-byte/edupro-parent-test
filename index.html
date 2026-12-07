@@ -234,6 +234,7 @@
       <button data-tab="scan">حضور بالـQR</button>
       <button data-tab="evaluations">التقييمات</button>
       <button data-tab="dues">المستحقات</button>
+      <button data-tab="payroll">مرتبات المدرسين</button>
       <button data-tab="comms">رسائل وتقارير</button>
       <button data-tab="settings">الإعدادات</button>
     </nav>
@@ -279,6 +280,7 @@
     </section>
     <section id="tab-evaluations" class="hidden"></section>
     <section id="tab-dues" class="hidden"></section>
+    <section id="tab-payroll" class="hidden"></section>
     <section id="tab-comms" class="hidden"></section>
     <section id="tab-settings" class="hidden"></section>
   </div>
@@ -434,7 +436,7 @@ async function refreshData(){
 const TAB_RENDER = {
   overview: renderOverview, students: renderStudents, attendance: renderAttendance,
   scan: renderScan, evaluations: renderEvaluations, dues: renderDues,
-  comms: renderComms, settings: renderSettings
+  comms: renderComms, payroll: renderPayroll, settings: renderSettings
 };
 let ACTIVE_TAB = 'overview';
 function renderTab(t){
@@ -1171,6 +1173,170 @@ function sendReminder(studentId){
 async function markPaid(dueId){
   await apiPost({ action:'markDuePaid', code: STATE.code, dueId });
   refreshData();
+}
+
+// ============== مرتبات المدرسين ==============
+const PAYROLL = { month: '' };
+
+function payrollMonthList(){
+  const d = STATE.data, set = {};
+  (d.teacherMonths || []).forEach(r=>{ const m = monthStr_(r['الشهر']); if(m) set[m]=1; });
+  (d.teacherPays || []).forEach(r=>{ const m = monthStr_(r['الشهر']); if(m) set[m]=1; });
+  set[monthKey()] = 1;
+  return Object.keys(set).sort().reverse();
+}
+
+function payrollRows(month){
+  const d = STATE.data;
+  const teachers = d.teachers || [];
+  const mrows = d.teacherMonths || [];
+  const pays = d.teacherPays || [];
+  return teachers.map(t=>{
+    const id = String(t['كود المدرس'] || '');
+    const mr = mrows.filter(r=>String(r['كود المدرس'])===id && monthStr_(r['الشهر'])===month)[0] || null;
+    const sessions = Number((mr && mr['عدد الحصص']) || 0);
+    const price = Number((mr && mr['سعر الحصة (ج.م)']) || t['سعر الحصة الافتراضي (ج.م)'] || 0);
+    const due = sessions * price;
+    const paid = pays.filter(p=>String(p['كود المدرس'])===id && monthStr_(p['الشهر'])===month)
+      .reduce((sum,p)=>sum+Number(p['المبلغ (ج.م)']||0),0);
+    return {
+      id: id,
+      name: String(t['اسم المدرس']||''),
+      subject: String(t['المواد / المجموعات']||''),
+      sessions: sessions, price: price, due: due, paid: paid, remaining: due - paid
+    };
+  });
+}
+
+function money(n){ return Number(n||0).toLocaleString('en-US'); }
+
+function renderPayroll(){
+  const el = document.getElementById('tab-payroll');
+  const months = payrollMonthList();
+  if(!PAYROLL.month || months.indexOf(PAYROLL.month) < 0) PAYROLL.month = months[0];
+  const month = PAYROLL.month;
+  const rows = payrollRows(month);
+  const tot = rows.reduce((a,r)=>({due:a.due+r.due, paid:a.paid+r.paid, rem:a.rem+r.remaining}), {due:0, paid:0, rem:0});
+  const teacherOptions = rows.map(r=>`<option value="${r.id}" data-name="${bkEsc(r.name)}">${bkEsc(r.name)}</option>`).join('');
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="row cols-2">
+        <div><label>الشهر</label>
+          <select id="pr_month">${months.map(m=>`<option value="${m}"${m===month?' selected':''}>${m}</option>`).join('')}</select>
+        </div>
+        <div><label>&nbsp;</label><button class="btn sm" id="pr_refresh">تحديث البيانات</button></div>
+      </div>
+    </div>
+
+    <div class="grid-stats">
+      <div class="stat"><div class="num">${money(tot.due)} ج.م</div><div class="lbl">إجمالي المستحق</div></div>
+      <div class="stat"><div class="num">${money(tot.paid)} ج.م</div><div class="lbl">إجمالي المدفوع</div></div>
+      <div class="stat"><div class="num">${money(tot.rem)} ج.م</div><div class="lbl">إجمالي الباقي</div></div>
+    </div>
+
+    <div class="card">
+      <h3>المدرسين — ${month}</h3>
+      ${rows.length ? `<div style="overflow-x:auto;"><table>
+        <thead><tr><th>المدرس</th><th>المواد / المجموعات</th><th>الحصص</th><th>سعر الحصة</th><th>المستحق</th><th>المدفوع</th><th>الباقي</th><th></th></tr></thead>
+        <tbody>${rows.map(r=>`<tr>
+          <td>${bkEsc(r.name)}</td>
+          <td class="muted">${bkEsc(r.subject)}</td>
+          <td><input id="pr_s_${r.id}" type="number" min="0" step="1" value="${r.sessions}" style="width:64px;"></td>
+          <td><input id="pr_p_${r.id}" type="number" min="0" step="5" value="${r.price}" style="width:80px;"></td>
+          <td>${money(r.due)}</td>
+          <td>${money(r.paid)}</td>
+          <td><span class="pill ${r.remaining>0?'warn':'good'}">${money(r.remaining)}</span></td>
+          <td style="white-space:nowrap;">
+            <button class="btn sm" onclick="savePayrollRow('${r.id}')">حفظ</button>
+            <button class="btn sm gold" onclick="payTeacher('${r.id}')">تسجيل دفعة</button>
+          </td>
+        </tr>`).join('')}</tbody>
+      </table></div>` : '<p class="muted">مفيش مدرسين مسجلين لسه — ضيف مدرس من الكارت اللي تحت.</p>'}
+    </div>
+
+    <div class="card">
+      <h3>تسجيل دفعة</h3>
+      <div class="row cols-2">
+        <div><label>المدرس</label><select id="pay_teacher">${teacherOptions || '<option value="">لا يوجد مدرسين</option>'}</select></div>
+        <div><label>التاريخ</label><input id="pay_date" type="date" value="${todayStr()}"></div>
+      </div>
+      <div class="row cols-2">
+        <div><label>المبلغ (ج.م)</label><input id="pay_amount" type="number" min="0" step="5"></div>
+        <div><label>ملاحظة</label><input id="pay_note" placeholder="مثال: دفعة أولى"></div>
+      </div>
+      <button class="btn gold" id="pay_submit">تسجيل الدفعة</button>
+    </div>
+
+    <div class="card">
+      <h3>إضافة مدرس</h3>
+      <div class="row cols-2">
+        <div><label>اسم المدرس</label><input id="tch_name" placeholder="مثال: أ. محمود سامي"></div>
+        <div><label>المواد / المجموعات</label><input id="tch_subject" placeholder="مثال: رياضيات — أولى ثانوي"></div>
+      </div>
+      <div class="row cols-2">
+        <div><label>سعر الحصة الافتراضي (ج.م)</label><input id="tch_price" type="number" min="0" step="5"></div>
+        <div><label>&nbsp;</label><button class="btn" id="tch_add">إضافة</button></div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('pr_month').addEventListener('change', e=>{
+    PAYROLL.month = e.target.value;
+    renderPayroll();
+  });
+  document.getElementById('pr_refresh').addEventListener('click', ()=> refreshData());
+
+  document.getElementById('pay_submit').addEventListener('click', async ()=>{
+    const sel = document.getElementById('pay_teacher');
+    const amount = document.getElementById('pay_amount').value;
+    if(!sel.value || !(Number(amount) > 0)){ alert('اختار المدرس واكتب مبلغ صحيح'); return; }
+    const res = await apiPost({
+      action:'addTeacherPayment', code: STATE.code,
+      teacherId: sel.value,
+      name: (sel.selectedOptions[0] && sel.selectedOptions[0].dataset.name) || '',
+      month: PAYROLL.month,
+      date: document.getElementById('pay_date').value,
+      amount: amount,
+      note: document.getElementById('pay_note').value
+    });
+    if(res && res.status !== 'ok'){ alert(res.message || 'مشكلة في الحفظ'); return; }
+    await refreshData();
+  });
+
+  document.getElementById('tch_add').addEventListener('click', async ()=>{
+    const name = document.getElementById('tch_name').value.trim();
+    if(name.length < 2){ alert('اكتب اسم المدرس'); return; }
+    const res = await apiPost({
+      action:'saveTeacher', code: STATE.code,
+      name: name,
+      subject: document.getElementById('tch_subject').value.trim(),
+      defaultPrice: document.getElementById('tch_price').value || 0
+    });
+    if(res && res.status !== 'ok'){ alert(res.message || 'مشكلة في الحفظ'); return; }
+    await refreshData();
+  });
+}
+
+async function savePayrollRow(teacherId){
+  const sEl = document.getElementById('pr_s_' + teacherId);
+  const pEl = document.getElementById('pr_p_' + teacherId);
+  const res = await apiPost({
+    action:'saveTeacherMonth', code: STATE.code,
+    teacherId: teacherId, month: PAYROLL.month,
+    sessions: sEl ? sEl.value : 0, sessionPrice: pEl ? pEl.value : 0
+  });
+  if(res && res.status !== 'ok'){ alert(res.message || 'مشكلة في الحفظ'); return; }
+  await refreshData();
+}
+
+function payTeacher(teacherId){
+  const sel = document.getElementById('pay_teacher');
+  if(sel) sel.value = teacherId;
+  const amount = document.getElementById('pay_amount');
+  if(amount && amount.focus) amount.focus();
+  const btn = document.getElementById('pay_submit');
+  if(btn && btn.scrollIntoView) btn.scrollIntoView({behavior:'smooth', block:'center'});
 }
 
 // ============== الإعدادات ==============
