@@ -780,6 +780,7 @@ function renderStudents(){
   const subjectOptions = d.subjects.map(s=>`<option value="${s['اسم المادة']}" data-price="${s['السعر الشهري المقترح (ج.م)']||''}">${s['اسم المادة']}</option>`).join('');
 
   const unpaidMonth = STUDENTS_MONTH;
+  const unpaidLabel = (function(){ const mm=Number(String(unpaidMonth).slice(5,7)); return (typeof MONTHS_AR!=='undefined' && MONTHS_AR[mm-1]) ? MONTHS_AR[mm-1] : unpaidMonth; })();
   const unpaidIds = {};
   (d.dues||[]).filter(x=>x['الحالة']!=='مدفوع' && String(x['تاريخ الاستحقاق']||'').slice(0,7)===unpaidMonth).forEach(x=>{ unpaidIds[String(x['كود الطالب'])]=1; });
   const listStudents = STUDENTS_FILTER_UNPAID ? d.students.filter(s=>unpaidIds[String(s['كود الطالب'])]) : d.students;
@@ -791,7 +792,7 @@ function renderStudents(){
     const isPkg = hasPkgRow || (stageSubs.length > 0 && enrollments.length >= stageSubs.length);
     const typePill = isPkg ? '<span class="pill gold">باكدج</span>' : (enrollments.length ? '<span class="pill">مواد</span>' : '<span class="pill bad">بدون مواد</span>');
     return `<tr>
-      <td>${s['اسم الطالب']}${unpaidIds[String(s['كود الطالب'])] ? ' <span class="pill bad">لم يدفع ' + unpaidMonth + '</span>' : ''}</td>
+      <td>${s['اسم الطالب']}${unpaidIds[String(s['كود الطالب'])] ? ' <span class="pill bad">لم يدفع ' + unpaidLabel + '</span>' : ''}</td>
       <td>${s['المرحلة']||'—'}</td>
       <td>${typePill}</td>
       <td>${s['رقم هاتف ولي الأمر']||'—'}</td>
