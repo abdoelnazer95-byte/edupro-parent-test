@@ -807,9 +807,9 @@ function renderStudents(){
   const rowFor = (s)=>{
     const enrollments = d.enrollments.filter(e=>e['كود الطالب']===s['كود الطالب']);
     const subjectsList = enrollments.map(e=>`${e['المادة']} (${e['السعر الشهري (ج.م)']} ج.م)`).join('، ') || '—';
-    const stageSubs = subjectsForStage(s['المرحلة']);
-    const hasPkgRow = enrollments.some(e=>/^جميع/.test(String(e['المادة']||'').trim()));
-    const isPkg = hasPkgRow || (stageSubs.length > 0 && enrollments.length >= stageSubs.length);
+    const stageSubs = packageSubjects(s['المرحلة']);
+    const enrolledNames = enrollments.map(e=>String(e['المادة']||'').trim());
+    const isPkg = stageSubs.length > 0 && stageSubs.every(x=>enrolledNames.indexOf(String(x['اسم المادة']).trim())>=0);
     const typePill = isPkg ? '<span class="pill gold">باكدج</span>' : (enrollments.length ? '<span class="pill">مواد</span>' : '<span class="pill bad">بدون مواد</span>');
     return `<tr>
       <td>${s['اسم الطالب']}${unpaidIds[String(s['كود الطالب'])] ? ' <span class="pill bad">لم يدفع ' + unpaidLabel + '</span>' : ''}</td>
@@ -846,6 +846,10 @@ function renderStudents(){
         <div class="row cols-2">
           <div><label>اسم ولي الأمر</label><input id="st_parentName"></div>
           <div><label>رقم هاتف ولي الأمر</label><input id="st_parentPhone"></div>
+        </div>
+        <div class="row cols-2">
+          <div><label>سعر الباكدج (اختياري)</label><input id="st_pkg_total" type="number" placeholder="لو كتبت سعر، هيتسجل كل مواد المرحلة"></div>
+          <div style="align-self:flex-end;padding-bottom:6px;"><label style="display:flex;gap:8px;align-items:center;width:auto;margin:0;"><input type="checkbox" id="st_pkg" style="width:auto;"> سجّل كل مواد المرحلة (باكدج)</label></div>
         </div>
         <button class="btn" type="submit">تسجيل الطالب</button>
       </form>
@@ -896,13 +900,29 @@ function renderStudents(){
 
   document.getElementById('addStudentForm').addEventListener('submit', async (e)=>{
     e.preventDefault();
-    await apiPost({
+    const name = document.getElementById('st_name').value;
+    const stage = document.getElementById('st_stage').value;
+    const pkgOn = document.getElementById('st_pkg').checked;
+    const pkgTotal = Number(document.getElementById('st_pkg_total').value || 0);
+    const res = await apiPost({
       action:'addStudent', code: STATE.code,
-      studentName: document.getElementById('st_name').value,
-      stage: document.getElementById('st_stage').value,
+      studentName: name,
+      stage: stage,
       parentName: document.getElementById('st_parentName').value,
       parentPhone: document.getElementById('st_parentPhone').value
     });
+    if(pkgOn && pkgTotal > 0 && res && res.result && res.result.studentId){
+      const pkgSubs = packageSubjects(stage).map(x=>x['اسم المادة']);
+      if(!pkgSubs.length){
+        alert('الطالب اتسجل، بس المرحلة «' + stage + '» مش باقة — مفيش مواد مربوطة بيها. ضيف مواد للمرحلة من الإعدادات.');
+      } else {
+        const per = Math.round(pkgTotal / pkgSubs.length);
+        for(let i=0;i<pkgSubs.length;i++){
+          const price = (i === pkgSubs.length-1) ? (pkgTotal - per*(pkgSubs.length-1)) : per;
+          await apiPost({ action:'enrollStudent', code: STATE.code, studentId: res.result.studentId, studentName: name, subject: pkgSubs[i], monthlyPrice: price });
+        }
+      }
+    }
     e.target.reset();
     refreshData();
   });
@@ -934,8 +954,11 @@ function renderStudents(){
     const sname = document.getElementById('en_studentName').value;
     if(!total || total <= 0){ alert('اكتب إجمالي الباكدج الأول'); return; }
     const st = d.students.find(x=>x['كود الطالب']===sid);
-    const subs = subjectsForStage(st ? st['المرحلة'] : '').map(x=>x['اسم المادة']);
-    if(!subs.length){ alert('مفيش مواد متسجلة للمرحلة دي — ضيفها من الإعدادات'); return; }
+    const pkg = packageSubjects(st ? st['المرحلة'] : '');
+    const already = d.enrollments.filter(e=>e['كود الطالب']===sid).map(e=>String(e['المادة']).trim());
+    const subs = pkg.map(x=>x['اسم المادة']).filter(x=>already.indexOf(String(x).trim())<0);
+    if(!pkg.length){ alert('المرحلة دي مش باقة — مفيش مواد مربوطة بيها.\nضيف مواد للمرحلة من الإعدادات الأول.'); return; }
+    if(!subs.length){ alert('الطالب مسجل كل مواد الباقة خلاص.'); return; }
     const per = Math.round(total / subs.length);
     const ok = confirm('هيتسجل ' + subs.length + ' مادة للطالب ' + sname + '\nالإجمالي ' + total + ' ج.م (' + per + ' ج.م للمادة تقريبًا).\nنكمّل؟');
     if(!ok) return;
@@ -963,6 +986,12 @@ function subjectsForStage(stage){
     if(!key) return true;             // لسه مش عارف المرحلة
     return sStage === key;
   });
+}
+// مواد الباقة = المواد المربوطة بالمرحلة نفسها (مش المواد العامة اللي من غير مرحلة)
+function packageSubjects(stage){
+  const key = String(stage||'').trim();
+  if(!key) return [];
+  return (STATE.data.subjects||[]).filter(x=>String(x['المرحلة']||'').trim() === key);
 }
 function openEnroll(studentId, studentName){
   document.getElementById('enrollBox').classList.remove('hidden');
@@ -1084,6 +1113,24 @@ function renderEvaluations(){
   const d = STATE.data;
   const studentOptions = d.students.map(s=>`<option value="${s['كود الطالب']}" data-name="${s['اسم الطالب']}">${s['اسم الطالب']} — ${s['المرحلة']||''}</option>`).join('');
   const el = document.getElementById('tab-evaluations');
+  const logRows = (function(){
+    const items = d.evaluations.map(function(ev){
+      const st = d.students.find(function(x){ return x['كود الطالب']===ev['كود الطالب']; }) || {};
+      return { ev: ev, stage: st['المرحلة'] || 'بدون مرحلة' };
+    });
+    if(!items.length) return '<tr><td colspan="8" class="muted">لا يوجد تقييمات بعد</td></tr>';
+    return groupByStage(items, function(o){ return o.stage; }).map(function(g){
+      var head = '<tr><td colspan="8" style="background:var(--gold-soft);color:var(--gold-ink);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--border);">' + g.stage + ' <span style="font-weight:400;opacity:.75;">(' + g.items.length + ' تقييم)</span></td></tr>';
+      var body = g.items.map(function(o){
+        var ev = o.ev;
+        return '<tr><td>' + ev['اسم الطالب'] + '</td><td>' + ev['المادة'] + '</td><td>' + monthStr_(ev['الشهر']) + '</td>'
+          + '<td>' + gradeText(ev['تقييم الأسبوع 1']) + '</td><td>' + gradeText(ev['تقييم الأسبوع 2']) + '</td>'
+          + '<td>' + gradeText(ev['تقييم الأسبوع 3']) + '</td><td>' + gradeText(ev['تقييم الأسبوع 4']) + '</td>'
+          + '<td><b>' + monthSum(ev) + '</b></td></tr>';
+      }).join('');
+      return head + body;
+    }).join('');
+  })();
   el.innerHTML = `
     <div class="card">
       <h3>تقييمات الطالب — كل مادة بأربع أسابيع</h3>
@@ -1104,12 +1151,7 @@ function renderEvaluations(){
       <div style="overflow-x:auto;">
       <table>
         <thead><tr><th>الطالب</th><th>المادة</th><th>الشهر</th><th>أسبوع 1</th><th>أسبوع 2</th><th>أسبوع 3</th><th>أسبوع 4</th><th>مجموع الشهر</th></tr></thead>
-        <tbody>${d.evaluations.map(ev=>`<tr>
-          <td>${ev['اسم الطالب']}</td><td>${ev['المادة']}</td><td>${monthStr_(ev['الشهر'])}</td>
-          <td>${gradeText(ev['تقييم الأسبوع 1'])}</td><td>${gradeText(ev['تقييم الأسبوع 2'])}</td>
-          <td>${gradeText(ev['تقييم الأسبوع 3'])}</td><td>${gradeText(ev['تقييم الأسبوع 4'])}</td>
-          <td><b>${monthSum(ev)}</b></td>
-        </tr>`).join('') || '<tr><td colspan="8" class="muted">لا يوجد تقييمات بعد</td></tr>'}</tbody>
+        <tbody>${logRows}</tbody>
       </table>
       </div>
     </div>
@@ -1148,14 +1190,19 @@ function renderEvaluations(){
   function gridRows(){
     const st = currentStudent();
     const month = monthOf();
-    const subs = d.enrollments.filter(e=>e['كود الطالب']===st.id).map(e=>e['المادة']);
+    const enrolledSubs = d.enrollments.filter(e=>e['كود الطالب']===st.id).map(e=>e['المادة']);
+    const stRec = d.students.find(x=>x['كود الطالب']===st.id);
+    const pkgSubs = packageSubjects(stRec ? stRec['المرحلة'] : '').map(x=>x['اسم المادة']);
+    const subs = Array.from(new Set(enrolledSubs.concat(pkgSubs)));
     if(!subs.length){
       document.getElementById('ev_grid').innerHTML = '<p class="muted">الطالب ده مش مسجل مواد لسه — سجّل له من تاب الطلاب.</p>';
       document.getElementById('ev_hint').textContent = '';
       return;
     }
-    const isPkg = d.subjects.length > 0 && subs.length >= d.subjects.length;
-    document.getElementById('ev_hint').textContent = (isPkg ? 'باكدج — ' : '') + subs.length + ' مادة';
+    const enrolledTrim = enrolledSubs.map(x=>String(x).trim());
+    const isPkg = pkgSubs.length > 0 && pkgSubs.every(x=>enrolledTrim.indexOf(String(x).trim())>=0);
+    const notEnrolled = subs.filter(x=>enrolledTrim.indexOf(String(x).trim())<0).length;
+    document.getElementById('ev_hint').textContent = (isPkg ? 'باكدج — ' : '') + subs.length + ' مادة' + (notEnrolled ? ' (منها ' + notEnrolled + ' لسه مش متسجل)' : '');
     const rows = subs.map(sub=>{
       const ev = d.evaluations.find(x=>x['كود الطالب']===st.id && String(x['المادة']).trim()===String(sub).trim() && monthStr_(x['الشهر'])===monthStr_(month)) || {};
       const vals = [1,2,3,4].map(w=>ev['تقييم الأسبوع '+w]);
