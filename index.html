@@ -778,6 +778,21 @@ function renderOverview(){
 }
 
 // ============== الطلاب ==============
+// ترتيب المراحل تعليمي: ابتدائي (سادس ← أول) ثم إعدادي (أول ← ثالث) ثم ثانوي، وأي مرحلة تانية في الآخر
+function stageRank(name){
+  const raw = String(name||'').trim();
+  if(!raw || raw==='بدون مرحلة') return 999;
+  const ords = [['سادس',6],['سادسة',6],['خامس',5],['خامسة',5],['رابع',4],['رابعة',4],['ثالث',3],['ثالثة',3],['ثاني',2],['ثانية',2],['أول',1],['اول',1],['أولى',1],['اولى',1]];
+  let ord = 0;
+  for(let i=0;i<ords.length;i++){ if(raw.indexOf(ords[i][0])>=0){ ord = ords[i][1]; break; } }
+  let level = 90;
+  if(/ابتدائ|ابتدائى/.test(raw)) level = 0;
+  else if(/إعداد|اعداد/.test(raw)) level = 10;
+  else if(/ثانو/.test(raw)) level = 20;
+  if(!ord) ord = 9;
+  return level + (level===0 ? (7-ord) : ord);
+}
+
 function renderStudents(){
   const d = STATE.data;
   const stageOptions = d.stages.map(s=>`<option value="${s['اسم المرحلة']}">${s['اسم المرحلة']}</option>`).join('');
@@ -788,7 +803,7 @@ function renderStudents(){
   const unpaidIds = {};
   (d.dues||[]).filter(x=>x['الحالة']!=='مدفوع' && String(x['تاريخ الاستحقاق']||'').slice(0,7)===unpaidMonth).forEach(x=>{ unpaidIds[String(x['كود الطالب'])]=1; });
   const listStudents = STUDENTS_FILTER_UNPAID ? d.students.filter(s=>unpaidIds[String(s['كود الطالب'])]) : d.students;
-  const rows = listStudents.map(s=>{
+  const rowFor = (s)=>{
     const enrollments = d.enrollments.filter(e=>e['كود الطالب']===s['كود الطالب']);
     const subjectsList = enrollments.map(e=>`${e['المادة']} (${e['السعر الشهري (ج.م)']} ج.م)`).join('، ') || '—';
     const stageSubs = subjectsForStage(s['المرحلة']);
@@ -806,6 +821,16 @@ function renderStudents(){
         <button class="btn sm" style="background:var(--critical);color:#fff;" onclick="deleteStudent('${s['كود الطالب']}','${s['اسم الطالب']}')">حذف</button>
       </td>
     </tr>`;
+  };
+  const stageGroups = {};
+  listStudents.forEach(s=>{
+    const k = String(s['المرحلة']||'').trim() || 'بدون مرحلة';
+    (stageGroups[k] = stageGroups[k] || []).push(s);
+  });
+  const stageOrder = Object.keys(stageGroups).sort((a,b)=>stageRank(a)-stageRank(b) || String(a).localeCompare(String(b),'ar'));
+  const rows = stageOrder.map(k=>{
+    const head = `<tr><td colspan="6" style="background:var(--gold-soft);border-top:2px solid var(--gold);padding:10px 8px;font-weight:800;font-size:15px;font-family:'Aref Ruqaa',serif;">${bkEsc(k)} <span class="muted" style="font-size:12px;font-weight:400;">(${stageGroups[k].length} طالب)</span></td></tr>`;
+    return head + stageGroups[k].map(rowFor).join('');
   }).join('');
 
   const el = document.getElementById('tab-students');
@@ -1312,7 +1337,7 @@ function renderDues(){
           <td>${due['اسم الطالب']}</td><td>${due['المادة']}</td><td>${due['الوصف/الشهر']}</td>
           <td>${due['المبلغ (ج.م)']} ج.م</td>
           <td><span class="pill ${due['الحالة']==='مدفوع'?'good':'warn'}">${due['الحالة']}</span></td>
-          <td>${due['الحالة']!=='مدفوع' ? `<button class="btn sm gold" onclick="markPaid('${due['كود المستحق']}')">تسديد</button>` : ''}</td>
+          <td style="white-space:nowrap;">${due['الحالة']!=='مدفوع' ? `<button class="btn sm gold" onclick="markPaid('${due['كود المستحق']}')">تسديد</button> ` : ''}<button class="btn sm" style="background:var(--critical);color:#fff;" onclick="deleteDue('${due['كود المستحق']}')">حذف</button></td>
         </tr>`).join('') || '<tr><td colspan="6" class="muted">لا يوجد مستحقات بعد</td></tr>'}</tbody>
       </table>
       </div>
@@ -1345,6 +1370,23 @@ function renderDues(){
     refreshData();
   });
 }
+async function deleteDue(dueId){
+  const d = STATE.data;
+  const due = (d.dues||[]).find(x=>String(x['كود المستحق'])===String(dueId));
+  if(!due) return;
+  const name = String(due['اسم الطالب']||'');
+  const desc = String(due['الوصف/الشهر']||'');
+  const amount = due['المبلغ (ج.م)'];
+  const paid = String(due['الحالة']||'')==='مدفوع';
+  const msg = paid
+    ? `المستحق ده متسجل «مدفوع» (${desc} — ${amount} ج.م — ${name}).\nلو مسحته هيتشال معاه سجل الدفعة، والمبلغ المدفوع هينزل من الإجمالي.\nمفيش رجوع بعد المسح. متأكد؟`
+    : `متأكد إنك عايز تمسح المستحق ده؟\n${name} — ${desc} — ${amount} ج.م\nمفيش رجوع بعد المسح.`;
+  if(!confirm(msg)) return;
+  const res = await apiPost({ action:'deleteDue', code: STATE.code, dueId: dueId });
+  if(res.status !== 'ok'){ alert(res.message || 'حصل خطأ'); return; }
+  refreshData();
+}
+
 function toWhatsAppPhone(raw){
   let p = String(raw || '').replace(/[^\d]/g,'');
   if(!p) return '';
