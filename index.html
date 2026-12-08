@@ -788,9 +788,10 @@ function stageRank(name){
   let level = 90;
   if(/ابتدائ|ابتدائى/.test(raw)) level = 0;
   else if(/إعداد|اعداد/.test(raw)) level = 10;
-  else if(/ثانو/.test(raw)) level = 20;
+  else if(/ثانو|بكالوري|باكالوري/.test(raw)) level = 20;
+  else if(/مسار/.test(raw)) level = 30;
   if(!ord) ord = 9;
-  return level + (level===0 ? (7-ord) : ord);
+  return level + ord;
 }
 
 function renderStudents(){
