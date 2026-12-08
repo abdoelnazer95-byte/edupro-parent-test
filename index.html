@@ -1591,6 +1591,7 @@ function renderSettings(){
       </div>
       <button class="btn" id="subject_add" type="button">إضافة مادة</button>
       <div id="subj_list" style="margin-top:12px;"></div>
+      <div id="groups_panel"></div>
     </div>
   `;
   document.getElementById('stage_add').addEventListener('click', async ()=>{
@@ -1614,6 +1615,7 @@ function renderSettings(){
         <input data-subj-name data-orig="${name}" value="${name}" style="flex:1;min-width:130px;">
         <input data-subj-price type="number" value="${fee}" style="width:110px;" title="السعر الشهري">
         <span class="muted" style="font-size:12px;">${cnt} مشترك</span>
+        <button class="btn sm" type="button" data-subj-groups="${name}">المجموعات</button>
         <button class="btn sm gold" type="button" data-subj-save="1">حفظ</button>
         <button class="btn sm" type="button" style="background:var(--critical);color:#fff;" data-subj-del="${name}">حذف</button>
       </div>`;
@@ -1622,6 +1624,8 @@ function renderSettings(){
   document.getElementById('subj_stage').addEventListener('change', renderSubjList);
   renderSubjList();
   document.getElementById('subj_list').addEventListener('click', async (e)=>{
+    const grpName = e.target.getAttribute && e.target.getAttribute('data-subj-groups');
+    if(grpName){ openGroupsPanel(grpName); return; }
     const delName = e.target.getAttribute && e.target.getAttribute('data-subj-del');
     if(delName){ deleteSubject(delName); return; }
     if(!e.target.getAttribute || !e.target.getAttribute('data-subj-save')) return;
@@ -2237,6 +2241,157 @@ ${link}
   const tabsEl = document.getElementById('mainTabs');
   if(tabsEl) obs.observe(tabsEl, { attributes: true, subtree: true, attributeFilter: ['class'] });
 })();
+
+/* ================== مجموعات المادة ================== */
+let GRP_SUBJECT = '', GRP_EDIT = '';
+
+function grpList(subject){ return (STATE.data.groups||[]).filter(g=>String(g['اسم المادة'])===String(subject)); }
+function grpMem(gid){ return (STATE.data.groupMembers||[]).filter(m=>String(m['كود المجموعة'])===String(gid)); }
+function grpSubjStudents(subject){
+  const seen = {}, out = [];
+  (STATE.data.enrollments||[]).forEach(e=>{
+    if(String(e['المادة'])!==String(subject)) return;
+    if(String(e['الحالة']||'نشط')!=='نشط') return;
+    const id = String(e['كود الطالب']||''); if(!id||seen[id]) return;
+    seen[id]=1; out.push(id);
+  });
+  return out;
+}
+function grpStudentName(id){
+  const s = (STATE.data.students||[]).find(x=>String(x['كود الطالب'])===String(id));
+  return s ? String(s['اسم الطالب']||'') : '';
+}
+
+function openGroupsPanel(subject){
+  GRP_SUBJECT = String(subject||''); GRP_EDIT = '';
+  renderGroupsPanel();
+  const box = document.getElementById('groups_panel');
+  if(box) box.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function renderGroupsPanel(){
+  const subject = GRP_SUBJECT;
+  const box = document.getElementById('groups_panel');
+  if(!box || !subject) return;
+  const groups = grpList(subject);
+  const cards = groups.map(g=>{
+    const gid = String(g['كود المجموعة']);
+    const n = grpMem(gid).length;
+    return `<div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <b style="flex:1;min-width:110px;">${bkEsc(g['اسم المجموعة'])}</b>
+        <span class="muted" style="font-size:12px;">${bkEsc(g['اليوم']||'')} ${bkEsc(g['الوقت']||'')}</span>
+        <span class="muted" style="font-size:12px;">${bkEsc(g['المدرس']||'بدون مدرس')}</span>
+        <span class="pill good">${n} طالب</span>
+        <button class="btn sm gold" type="button" data-grp-mem="${gid}">الطلاب</button>
+        <button class="btn sm" type="button" data-grp-edit="${gid}">تعديل</button>
+        <button class="btn sm" type="button" style="background:var(--critical);color:#fff;" data-grp-del="${gid}">حذف</button>
+      </div>
+      <div id="grp_box_${gid}" class="hidden" style="margin-top:10px;"></div>
+    </div>`;
+  }).join('') || '<p class="muted">مفيش مجموعات للمادة دي لسه.</p>';
+
+  box.innerHTML = `<div class="card" style="margin-top:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <h3 style="margin:0;">مجموعات «${bkEsc(subject)}»</h3>
+      <button class="btn sm" type="button" id="grp_close">إغلاق</button>
+    </div>
+    <p class="muted" style="margin:6px 0 12px;font-size:12px;">كل مجموعة ليها ميعاد ومدرس وطلاب. الطالب الواحد في مجموعة واحدة جوه نفس المادة.</p>
+    <div id="grp_cards">${cards}</div>
+    <div class="row cols-3" style="margin-top:14px;">
+      <div><label>اسم المجموعة</label><input id="grp_name" placeholder="مثال: مجموعة السبت"></div>
+      <div><label>اليوم</label><select id="grp_day"><option value="">—</option>${['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'].map(x=>`<option>${x}</option>`).join('')}</select></div>
+      <div><label>الوقت</label><input id="grp_time" placeholder="مثال: 4:00 م"></div>
+    </div>
+    <div class="row cols-2">
+      <div><label>المدرس</label><input id="grp_teacher" placeholder="اسم المدرس"></div>
+      <div style="display:flex;align-items:flex-end;gap:8px;">
+        <button class="btn" type="button" id="grp_save">إضافة مجموعة</button>
+        <button class="btn sm" type="button" id="grp_cancel" style="display:none;">إلغاء التعديل</button>
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('grp_close').addEventListener('click', ()=>{ box.innerHTML=''; GRP_SUBJECT=''; GRP_EDIT=''; });
+  document.getElementById('grp_cancel').addEventListener('click', ()=>{ GRP_EDIT=''; renderGroupsPanel(); });
+  document.getElementById('grp_save').addEventListener('click', async ()=>{
+    const name = document.getElementById('grp_name').value.trim();
+    if(!name){ alert('اكتب اسم المجموعة'); return; }
+    const subj = (STATE.data.subjects||[]).find(x=>String(x['اسم المادة'])===subject) || {};
+    const res = await apiPost({
+      action:'saveGroup', code: STATE.code, id: GRP_EDIT,
+      subject: subject, stage: String(subj['المرحلة']||''),
+      name: name,
+      day: document.getElementById('grp_day').value,
+      time: document.getElementById('grp_time').value.trim(),
+      teacher: document.getElementById('grp_teacher').value.trim()
+    });
+    if(res.status !== 'ok'){ alert(res.message || 'حصل خطأ'); return; }
+    GRP_EDIT = '';
+    await refreshData();
+    renderGroupsPanel();
+  });
+  document.getElementById('grp_cards').addEventListener('click', async (e)=>{
+    const t = e.target;
+    const memId = t.getAttribute && t.getAttribute('data-grp-mem');
+    const editId = t.getAttribute && t.getAttribute('data-grp-edit');
+    const delId = t.getAttribute && t.getAttribute('data-grp-del');
+    const saveMem = t.getAttribute && t.getAttribute('data-mem-save');
+    if(memId){ renderGrpMembers(memId); return; }
+    if(editId){
+      const g = (STATE.data.groups||[]).find(x=>String(x['كود المجموعة'])===editId);
+      if(!g) return;
+      GRP_EDIT = editId;
+      document.getElementById('grp_name').value = String(g['اسم المجموعة']||'');
+      document.getElementById('grp_day').value = String(g['اليوم']||'');
+      document.getElementById('grp_time').value = String(g['الوقت']||'');
+      document.getElementById('grp_teacher').value = String(g['المدرس']||'');
+      document.getElementById('grp_save').textContent = 'حفظ التعديل';
+      document.getElementById('grp_cancel').style.display = '';
+      document.getElementById('grp_name').focus();
+      return;
+    }
+    if(delId){
+      if(!confirm('متأكد إنك عايز تمسح المجموعة دي؟ الطلاب هيفضلوا مشتركين في المادة، بس من غير مجموعة.')) return;
+      const res = await apiPost({ action:'deleteGroup', code: STATE.code, id: delId });
+      if(res.status !== 'ok'){ alert(res.message || 'حصل خطأ'); return; }
+      await refreshData(); renderGroupsPanel(); return;
+    }
+    if(saveMem){
+      const holder = document.getElementById('grp_box_'+saveMem);
+      const ids = [...holder.querySelectorAll('input[data-mem]')].filter(x=>x.checked).map(x=>x.getAttribute('data-mem'));
+      const res = await apiPost({ action:'setGroupMembers', code: STATE.code, id: saveMem, studentIds: ids });
+      if(res.status !== 'ok'){ alert(res.message || 'حصل خطأ'); return; }
+      await refreshData(); renderGroupsPanel();
+      const again = document.getElementById('grp_box_'+saveMem);
+      if(again) renderGrpMembers(saveMem);
+      return;
+    }
+  });
+}
+
+function renderGrpMembers(gid){
+  const g = (STATE.data.groups||[]).find(x=>String(x['كود المجموعة'])===String(gid));
+  if(!g) return;
+  const subject = String(g['اسم المادة']||'');
+  const box = document.getElementById('grp_box_'+gid);
+  if(!box) return;
+  const ids = grpSubjStudents(subject);
+  const mem = grpMem(gid).map(m=>String(m['كود الطالب']));
+  const other = {};
+  (STATE.data.groupMembers||[]).forEach(m=>{
+    if(String(m['اسم المادة'])===subject && String(m['كود المجموعة'])!==String(gid)) other[String(m['كود الطالب'])]=1;
+  });
+  box.classList.remove('hidden');
+  box.innerHTML = `<div style="border-top:1px dashed var(--border);padding-top:10px;">
+    <div class="muted" style="font-size:12px;margin-bottom:6px;">علّم على طلاب المجموعة — ${ids.length} مشترك في المادة</div>
+    <div style="max-height:280px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:4px 10px;">
+      ${ids.map(id=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:0;"><input type="checkbox" data-mem="${id}" ${mem.indexOf(id)>=0?'checked':''} style="width:auto;"> <span>${bkEsc(grpStudentName(id))}</span>${other[id]?'<span class="muted" style="font-size:11px;">(في مجموعة تانية)</span>':''}</label>`).join('') || '<span class="muted">مفيش طلاب مشتركين في المادة دي</span>'}
+    </div>
+    <div style="margin-top:10px;"><button class="btn sm gold" type="button" data-mem-save="${gid}">حفظ الطلاب</button></div>
+  </div>`;
+}
+
 </script>
 </body>
 </html>
