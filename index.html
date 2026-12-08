@@ -782,7 +782,7 @@ function renderOverview(){
 function stageRank(name){
   const raw = String(name||'').trim();
   if(!raw || raw==='بدون مرحلة') return 999;
-  const ords = [['سادس',6],['سادسة',6],['خامس',5],['خامسة',5],['رابع',4],['رابعة',4],['ثالث',3],['ثالثة',3],['ثاني',2],['ثانية',2],['أول',1],['اول',1],['أولى',1],['اولى',1]];
+  const ords = [['سادس',6],['سادسة',6],['خامس',5],['خامسة',5],['رابع',4],['رابعة',4],['ثالث',3],['ثالثة',3],['تالتة',3],['تالت',3],['ثاني',2],['ثانية',2],['تانية',2],['تاني',2],['أول',1],['اول',1],['أولى',1],['اولى',1]];
   let ord = 0;
   for(let i=0;i<ords.length;i++){ if(raw.indexOf(ords[i][0])>=0){ ord = ords[i][1]; break; } }
   let level = 90;
@@ -1024,14 +1024,20 @@ function renderAttendance(){
       const st = d.students.find(x=>x['كود الطالب']===e['كود الطالب']);
       return st && st['المرحلة'] === stage;
     });
-    listed = enrolled.map(e=>({ id: e['كود الطالب'], name: e['اسم الطالب'] }));
-    document.getElementById('att_list').innerHTML = listed.map(x=>`
-      <div class="att-row">
+    listed = enrolled.map(e=>{
+      const st = d.students.find(x=>x['كود الطالب']===e['كود الطالب']);
+      return { id: e['كود الطالب'], name: e['اسم الطالب'], stage: String((st||{})['المرحلة']||'').trim() };
+    });
+    const attRow = (x)=>`<div class="att-row">
         <span>${bkEsc(x.name)}</span>
         <span class="seg" data-id="${x.id}">
           ${['حاضر','متأخر','غائب'].map(v=>`<button type="button" data-v="${v}" class="${(ATT.marks[x.id]||'حاضر')===v?'on':''}">${v}</button>`).join('')}
         </span>
-      </div>`).join('') || '<p class="muted">لا يوجد طلاب مشتركين في هذه المادة</p>';
+      </div>`;
+    const attGroups = {};
+    listed.forEach(x=>{ const k = x.stage || 'بدون مرحلة'; (attGroups[k] = attGroups[k] || []).push(x); });
+    const attOrder = Object.keys(attGroups).sort((a,b)=>stageRank(a)-stageRank(b) || String(a).localeCompare(String(b),'ar'));
+    document.getElementById('att_list').innerHTML = listed.length ? attOrder.map(k=>`<div style="background:var(--gold-soft);border-top:2px solid var(--gold);border-radius:8px;padding:8px 10px;margin:10px 0 6px;font-weight:800;font-size:14px;">${bkEsc(k)} <span class="muted" style="font-size:12px;font-weight:400;">(${attGroups[k].length} طالب)</span></div>` + attGroups[k].map(attRow).join('')).join('') : '<p class="muted">لا يوجد طلاب مشتركين في هذه المادة</p>';
     document.querySelectorAll('#att_list .seg button').forEach(b=>{
       b.addEventListener('click', ()=>{
         const seg = b.closest('.seg');
