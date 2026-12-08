@@ -793,6 +793,16 @@ function stageRank(name){
   if(!ord) ord = 9;
   return level + ord;
 }
+function groupByStage(list, stageOf){
+  const groups = {};
+  (list||[]).forEach(item=>{
+    const st = String(stageOf(item)||'').trim() || 'بدون مرحلة';
+    (groups[st] = groups[st] || []).push(item);
+  });
+  return Object.keys(groups)
+    .sort((a,b)=> (stageRank(a)-stageRank(b)) || a.localeCompare(b,'ar'))
+    .map(st=>({stage:st, items:groups[st]}));
+}
 
 function renderStudents(){
   const d = STATE.data;
