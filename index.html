@@ -519,6 +519,17 @@ function cacheLoad(){ try{ const s = localStorage.getItem(cacheKey()); return s 
 const BULK = { rows: [] };
 function bkDigits(s){ return String(s==null?'':s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); }
 function bkAr(s){ return String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim().toLowerCase(); }
+function bkAmount(v){ var s = bkDigits(v).replace(/[^\d.]/g,''); var n = Number(s); return (isFinite(n) && n > 0) ? String(n) : ''; }
+function bkDate(v){
+  var s = bkDigits(String(v==null?'':v)).trim();
+  if(!s) return '';
+  var m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if(m) return m[1] + '-' + ('0'+m[2]).slice(-2) + '-' + ('0'+m[3]).slice(-2);
+  m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+  if(m) return m[3] + '-' + ('0'+m[2]).slice(-2) + '-' + ('0'+m[1]).slice(-2);
+  if(/^\d+(\.\d+)?$/.test(s)){ var n = Number(s); if(n > 20000 && n < 80000){ return new Date(Date.UTC(1899,11,30) + n*86400000).toISOString().slice(0,10); } }
+  return '';
+}
 function bkPhone(raw){
   let d = bkDigits(raw).replace(/[^\d]/g,'');
   if(!d) return { value:'', valid:true, empty:true };
@@ -683,11 +694,11 @@ function bkMapTable(table){
     if(!nm && !ph) continue;
     var row = { name: nm, phone: ph, stage: get(cells,'stage'), subject: get(cells,'subject'), skip: false, srcRow: table[i].n, srcFile: true, extra: [] };
     var g = get(cells,'guardian'), gr = get(cells,'group'), am = get(cells,'amount'), dd = get(cells,'duedate'), de = get(cells,'desc');
-    if(g) row.extra.push('ولي الأمر: ' + g);
+    row.guardian = g;
+    row.amount = am ? bkAmount(am) : '';
+    row.dueDate = dd ? bkDate(dd) : '';
+    row.notes = de || '';
     if(gr) row.extra.push('المجموعة: ' + gr);
-    if(am) row.extra.push('مبلغ: ' + am);
-    if(dd) row.extra.push('استحقاق: ' + dd);
-    if(de) row.extra.push(de);
     rows.push(row);
   }
   return { rows: rows, hadHeader: hi >= 0 };
@@ -721,6 +732,8 @@ function bkValidate(rows){
     if(p.empty && r.srcFile){ r.state='err'; r.msg='رقم ولي الأمر ناقص'; return; }
     if(r.stage && stages.indexOf(bkAr(r.stage))<0){ r.state='err'; r.msg='المرحلة مش موجودة'; return; }
     if(r.subject && subjects.indexOf(bkAr(r.subject))<0){ r.state='err'; r.msg='المادة مش موجودة'; return; }
+    if(r.amount && !bkAmount(r.amount)){ r.state='err'; r.msg='المبلغ غير صحيح'; return; }
+    if(r.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(r.dueDate))){ r.state='err'; r.msg='تاريخ الاستحقاق غلط (اكتبه 2026-12-15)'; return; }
     const k = bkAr(r.name)+'|'+p.value;
     if(seen[k]){ r.state='dup'; r.msg='مسجل قبل كده، هيتخطى'; return; }
     if(inPaste[k]){ r.state='dup'; r.msg='مكرر في القايمة، هيتخطى'; return; }
@@ -754,6 +767,13 @@ function bkRender(){
         <div class="row cols-2" style="margin-top:6px;">
           <select data-bk="${i}" data-f="stage">${stOpt(r.stage)}</select>
           <select data-bk="${i}" data-f="subject">${sbOpt(r.subject)}</select>
+        </div>
+        <div class="row cols-2" style="margin-top:6px;">
+          <input data-bk="${i}" data-f="guardian" value="${bkEsc(r.guardian||'')}" placeholder="اسم ولي الأمر">
+          <input data-bk="${i}" data-f="amount" value="${bkEsc(r.amount||'')}" placeholder="المبلغ (ج.م)" inputmode="numeric">
+        </div>
+        <div class="row cols-2" style="margin-top:6px;">
+          <input data-bk="${i}" data-f="dueDate" value="${bkEsc(r.dueDate||'')}" placeholder="تاريخ الاستحقاق (سنة-شهر-يوم)">
         </div>
         ${(r.extra && r.extra.length)?`<div class="muted" style="font-size:12px;margin-top:6px;">من الملف: ${r.extra.map(x=>bkEsc(x)).join(' · ')}</div>`:''}
       </div>`).join('')}</div>
@@ -807,7 +827,8 @@ function initBulkAdd(){
         let res;
         try{
           res = await apiPost({ action:'addStudentsBulk', code: STATE.code,
-            students: chunks[ci].map(r=>({ studentName:r.name.trim(), parentPhone:r.phone, stage:r.stage, subject:r.subject })) });
+            students: chunks[ci].map(r=>({ studentName:r.name.trim(), parentPhone:r.phone, stage:r.stage, subject:r.subject,
+              parentName:(r.guardian||'').trim(), amount:r.amount||'', dueDate:r.dueDate||'', notes:(r.notes||'').trim() })) });
         }catch(err){ res = { status:'error', message:'مفيش اتصال، جرب تاني' }; }
         if(res.status!=='ok'){
           btn.disabled=false; btn.textContent='سجّل '+send.length+' طالب';
@@ -1171,10 +1192,29 @@ function renderStudents(){
   });
 }
 async function deleteStudent(studentId, studentName){
-  const sure = confirm(`متأكد إنك عايز تمسح الطالب "${studentName}"؟\nهيتمسح معاه: اشتراكاته، حضوره، تقييماته، ومستحقاته. الإجراء ده مش قابل للتراجع.`);
-  if(!sure) return;
-  await apiPost({ action:'deleteStudent', code: STATE.code, studentId, studentName });
-  refreshData();
+  if(!studentId){ alert('مش عارفين كود الطالب ده — اعمل تحديث للصفحة وجرب تاني.'); return; }
+  const d = STATE.data || {};
+  const subs = (d.enrollments||[]).filter(e=>e['كود الطالب']===studentId);
+  const unpaid = (d.dues||[]).filter(x=>x['كود الطالب']===studentId && x['الحالة']!=='مدفوع');
+  const unpaidTotal = unpaid.reduce((a,x)=>a+Number(x['المبلغ (ج.م)']||0),0);
+  const lines = [`متأكد إنك عايز تمسح الطالب "${studentName}"؟`];
+  if(subs.length) lines.push(`هيتمسح معاه ${subs.length} اشتراك: ${subs.map(e=>e['المادة']).join('، ')}`);
+  if(unpaid.length) lines.push(`عليه ${unpaid.length} مستحق غير مدفوع بإجمالي ${unpaidTotal} ج.م — هيتشالوا كمان.`);
+  lines.push('حضوره وتقييماته هتتشال كمان. الإجراء ده مش قابل للتراجع.');
+  if(!confirm(lines.join('\n'))) return;
+  let res = null;
+  try{
+    res = await apiPost({ action:'deleteStudent', code: STATE.code, studentId, studentName });
+  }catch(err){
+    alert('مقدرناش نوصل للسيرفر. اتأكد من النت وجرب تاني — الطالب ماتمسحش.');
+    return;
+  }
+  if(!res || res.status !== 'ok'){
+    alert('الطالب ماتمسحش: ' + ((res && res.message) ? res.message : 'السيرفر رجع رد مش مفهوم') + '\nجرب تاني، ولو المشكلة فضلت ابعتلنا الرسالة دي.');
+    return;
+  }
+  alert(`تم حذف "${studentName}" وكل بياناته${subs.length ? ' (' + subs.length + ' اشتراك)' : ''}.`);
+  await refreshData();
 }
 
 function subjectsForStage(stage){
