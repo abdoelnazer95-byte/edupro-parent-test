@@ -568,10 +568,10 @@ function bkParse(text){
 // ============== استيراد طلاب من ملف Excel / CSV ==============
 var BK_HEAD = {
   name:    ['اسمالطالب','الطالب','اسمالطالبكامل','اسم','name','student','studentname','fullname','playername'],
-  phone:   ['رقمهاتفوليالامر','رقمالواتسابوليالامر','رقمالواتساب','رقموليالامر','هاتفوليالامر','هاتف','موبايل','تليفون','رقمالطالب','phone','parentphone','guardianphone','mobile','whatsapp','telephone','tel','contact'],
+  phone:   ['رقمهاتفوليالامر','رقمالواتسابوليالامر','رقمواتسابوليالامر','رقمالواتساب','رقمواتساب','واتسابوليالامر','رقمالامر','رقمالاب','رقمالواتسابوليالامر','رقموليالامر','هاتفوليالامر','هاتف','موبايل','تليفون','رقمالطالب','phone','parentphone','guardianphone','mobile','whatsapp','telephone','tel','contact'],
   stage:   ['المرحله','الصفالدراسي','الصف','مرحله','stage','grade','level','class'],
   subject: ['الماده','المواد','ماده','subject','course'],
-  guardian:['اسمويالامر','اسمالاب','وليالامر','guardian','parentname','parent','fathername'],
+  guardian:['اسمويالامر','اسموليالامر','اسمالاب','اسمالامر','وليالامر','guardian','parentname','parent','fathername'],
   group:   ['المجموعه','مجموعه','group','section'],
   amount:  ['المبلغ','المستحق','قيمهالاشتراك','amount','fee','price','due'],
   duedate: ['تاريخالاستحقاق','الاستحقاق','duedate','date'],
@@ -1077,7 +1077,7 @@ function renderStudents(){
         <input type="file" id="bulkFile" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
         <span class="muted" id="bulkFileInfo" style="font-size:12px;"></span>
       </div>
-      <p class="muted" style="font-size:12px;margin-top:-4px;">الملف ينفع يكون CSV أو Excel (xlsx). الأعمدة: اسم الطالب، رقم ولي الأمر، المرحلة، المادة. أي عمود زيادة بيتقرا وبيتعرض في المعاينة.</p>
+      <p class="muted" style="font-size:12px;margin-top:-4px;">الملف ينفع يكون CSV أو Excel (xlsx). الأعمدة المطلوبة: اسم الطالب، رقم ولي الأمر. واختياري: المرحلة، المادة، اسم ولي الأمر، المبلغ، تاريخ الاستحقاق. أي عمود زيادة بيتقرا وبيتعرض في المعاينة.</p>
       <textarea id="bulkText" rows="6" placeholder="أحمد محمود - 01012345678 - الصف الأول الإعدادي&#10;مريم خالد، 01112345678، الصف الثاني الإعدادي، العلوم" style="width:100%;"></textarea>
       <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
         <select id="bulkDefStage" style="flex:1;min-width:150px;"><option value="">مرحلة افتراضية (اختياري)</option>${stageOptions}</select>
