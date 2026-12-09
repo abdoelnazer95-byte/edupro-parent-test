@@ -554,6 +554,160 @@ function bkParse(text){
   });
   return out;
 }
+// ============== استيراد طلاب من ملف Excel / CSV ==============
+var BK_HEAD = {
+  name:    ['اسمالطالب','الطالب','اسمالطالبكامل','اسم','name','student','studentname','fullname','playername'],
+  phone:   ['رقمهاتفوليالامر','رقمالواتسابوليالامر','رقمالواتساب','رقموليالامر','هاتفوليالامر','هاتف','موبايل','تليفون','رقمالطالب','phone','parentphone','guardianphone','mobile','whatsapp','telephone','tel','contact'],
+  stage:   ['المرحله','الصفالدراسي','الصف','مرحله','stage','grade','level','class'],
+  subject: ['الماده','المواد','ماده','subject','course'],
+  guardian:['اسمويالامر','اسمالاب','وليالامر','guardian','parentname','parent','fathername'],
+  group:   ['المجموعه','مجموعه','group','section'],
+  amount:  ['المبلغ','المستحق','قيمهالاشتراك','amount','fee','price','due'],
+  duedate: ['تاريخالاستحقاق','الاستحقاق','duedate','date'],
+  desc:    ['الوصف','البيان','الشهر','ملاحظات','description','month','notes']
+};
+function bkNorm(s){ return bkAr(bkDigits(s)).replace(/[^\u0621-\u064Aa-z0-9]/g,''); }
+function bkHeaderKey(cell){
+  var n = bkNorm(cell); if(!n) return '';
+  var k, i, w;
+  for(k in BK_HEAD){ if(BK_HEAD[k].indexOf(n)>=0) return k; }
+  for(k in BK_HEAD){ for(i=0;i<BK_HEAD[k].length;i++){ w = BK_HEAD[k][i]; if(w.length>2 && n.indexOf(w)>=0) return k; } }
+  return '';
+}
+function bkCsv(text){
+  text = String(text||'').replace(/^\uFEFF/,'');
+  var firstLine = String(text).split(/\r?\n/)[0] || '';
+  var counts = { ',':0, ';':0, '\t':0 }, q = false, ch, i;
+  for(i=0;i<firstLine.length;i++){ ch = firstLine[i]; if(ch==='"'){ q = !q; } else if(!q && counts[ch]!=null){ counts[ch]++; } }
+  var delim = ',';
+  if(counts['\t'] > counts[delim]) delim = '\t';
+  if(counts[';'] > counts[delim]) delim = ';';
+  var rows = [], row = [], cell = '', inQ = false;
+  for(i=0;i<text.length;i++){
+    ch = text[i];
+    if(inQ){
+      if(ch === '"'){ if(text[i+1] === '"'){ cell += '"'; i++; } else { inQ = false; } }
+      else { cell += ch; }
+    } else if(ch === '"'){ inQ = true; }
+    else if(ch === delim){ row.push(cell); cell = ''; }
+    else if(ch === '\n'){ row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if(ch !== '\r'){ cell += ch; }
+  }
+  if(cell.length || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+async function bkUnzip(buf){
+  var b = new Uint8Array(buf), dv = new DataView(buf), i, eo = -1;
+  for(i=b.length-22; i>=0 && i>b.length-66000; i--){ if(dv.getUint32(i,true) === 0x06054b50){ eo = i; break; } }
+  if(eo < 0) throw new Error('الملف مش Excel صالح');
+  var cnt = dv.getUint16(eo+10,true), off = dv.getUint32(eo+16,true), files = {};
+  for(i=0;i<cnt;i++){
+    if(dv.getUint32(off,true) !== 0x02014b50) break;
+    var method = dv.getUint16(off+10,true), csize = dv.getUint32(off+20,true);
+    var nlen = dv.getUint16(off+28,true), elen = dv.getUint16(off+30,true), clen = dv.getUint16(off+32,true);
+    var lho = dv.getUint32(off+42,true);
+    var nm = new TextDecoder().decode(b.subarray(off+46, off+46+nlen));
+    files[nm] = { method: method, csize: csize, lho: lho };
+    off += 46 + nlen + elen + clen;
+  }
+  async function read(name){
+    var f = files[name]; if(!f) return null;
+    var nl = dv.getUint16(f.lho+26,true), el = dv.getUint16(f.lho+28,true), start = f.lho+30+nl+el;
+    var data = b.subarray(start, start + f.csize);
+    if(f.method === 0) return new TextDecoder().decode(data);
+    if(typeof DecompressionStream === 'undefined') throw new Error('المتصفح ده مش بيفك ملفات Excel. احفظ الملف CSV وجرب تاني.');
+    var stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(stream).text();
+  }
+  return { files: files, read: read };
+}
+async function bkXlsxRows(buf){
+  var z = await bkUnzip(buf);
+  var shared = [], ssXml = await z.read('xl/sharedStrings.xml');
+  if(ssXml){
+    var sd = new DOMParser().parseFromString(ssXml, 'application/xml');
+    Array.prototype.forEach.call(sd.getElementsByTagName('si'), function(si){
+      var ts = si.getElementsByTagName('t'), txt = '', j;
+      for(j=0;j<ts.length;j++) txt += ts[j].textContent;
+      shared.push(txt);
+    });
+  }
+  var names = Object.keys(z.files).filter(function(n){ return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).sort();
+  if(!names.length) throw new Error('مفيش شيت جوه الملف');
+  var xml = await z.read(names[0]);
+  var doc = new DOMParser().parseFromString(xml, 'application/xml');
+  var rows = doc.getElementsByTagName('row'), out = [], r;
+  for(r=0;r<rows.length;r++){
+    var rowEl = rows[r], rn = Number(rowEl.getAttribute('r') || (r+1));
+    var cs = rowEl.getElementsByTagName('c'), cells = [], c;
+    for(c=0;c<cs.length;c++){
+      var cell = cs[c], ref = cell.getAttribute('r') || '', m = ref.match(/^([A-Z]+)\d+$/);
+      if(!m) continue;
+      var col = 0, k;
+      for(k=0;k<m[1].length;k++) col = col*26 + (m[1].charCodeAt(k) - 64);
+      var t = cell.getAttribute('t'), val = '';
+      if(t === 's'){
+        var vEl = cell.getElementsByTagName('v')[0];
+        var idx = vEl ? Number(vEl.textContent) : -1;
+        val = shared[idx] || '';
+      } else if(t === 'inlineStr'){
+        var is = cell.getElementsByTagName('is')[0];
+        if(is){ var its = is.getElementsByTagName('t'), q; for(q=0;q<its.length;q++) val += its[q].textContent; }
+      } else {
+        var vv = cell.getElementsByTagName('v')[0];
+        val = vv ? vv.textContent : '';
+      }
+      cells[col-1] = val;
+    }
+    out.push({ n: rn, c: cells });
+  }
+  return out.filter(function(x){ return x.c.some(function(v){ return String(v==null?'':v).trim() !== ''; }); });
+}
+function bkMapTable(table){
+  if(!table || !table.length) return { rows: [], hadHeader: false };
+  var hi = -1, map = {}, i, k;
+  for(i=0;i<Math.min(5, table.length);i++){
+    var m = {}, hits = 0, ci;
+    for(ci=0;ci<table[i].c.length;ci++){
+      k = bkHeaderKey(table[i].c[ci]);
+      if(k && m[k] == null){ m[k] = ci; hits++; }
+    }
+    if(hits >= 2){ hi = i; map = m; break; }
+  }
+  if(hi < 0) map = { name: 0, phone: 1, stage: 2, subject: 3 };
+  function get(cells, key){ var ci = map[key]; return ci == null ? '' : String(cells[ci] == null ? '' : cells[ci]).trim(); }
+  var rows = [];
+  for(i=hi+1;i<table.length;i++){
+    var cells = table[i].c;
+    var nm = get(cells,'name'), ph = get(cells,'phone');
+    if(!nm && !ph) continue;
+    var row = { name: nm, phone: ph, stage: get(cells,'stage'), subject: get(cells,'subject'), skip: false, srcRow: table[i].n, srcFile: true, extra: [] };
+    var g = get(cells,'guardian'), gr = get(cells,'group'), am = get(cells,'amount'), dd = get(cells,'duedate'), de = get(cells,'desc');
+    if(g) row.extra.push('ولي الأمر: ' + g);
+    if(gr) row.extra.push('المجموعة: ' + gr);
+    if(am) row.extra.push('مبلغ: ' + am);
+    if(dd) row.extra.push('استحقاق: ' + dd);
+    if(de) row.extra.push(de);
+    rows.push(row);
+  }
+  return { rows: rows, hadHeader: hi >= 0 };
+}
+async function bkLoadFile(file){
+  var name = file.name || '', table = [], info = document.getElementById('bulkFileInfo');
+  if(info) info.textContent = 'بيقرا الملف...';
+  if(/\.xlsx$/i.test(name) || /spreadsheetml/.test(file.type || '')){
+    table = await bkXlsxRows(await file.arrayBuffer());
+  } else {
+    var grid = bkCsv(await file.text());
+    table = grid.map(function(c, i){ return { n: i+1, c: c }; });
+  }
+  var res = bkMapTable(table);
+  if(!res.rows.length) throw new Error('مفيش صفوف فيها اسم أو رقم في الملف');
+  BULK.rows = res.rows.slice(0, 300);
+  bkValidate(BULK.rows);
+  bkRender();
+  if(info) info.textContent = name + ' — ' + BULK.rows.length + ' سطر' + (res.hadHeader ? '' : ' (مفيش عناوين، اتقريت بالترتيب)');
+}
 function bkValidate(rows){
   const d = STATE.data;
   const stages = d.stages.map(s=>bkAr(s['اسم المرحلة'])), subjects = d.subjects.map(s=>bkAr(s['اسم المادة']));
@@ -564,6 +718,7 @@ function bkValidate(rows){
     if(r.skip){ r.state='skip'; r.msg='متجاهل'; return; }
     if(!bkAr(r.name)){ r.state='err'; r.msg='الاسم ناقص'; return; }
     if(!p.valid){ r.state='err'; r.msg='رقم غلط (لازم 11 رقم يبدأ بـ 010/011/012/015)'; return; }
+    if(p.empty && r.srcFile){ r.state='err'; r.msg='رقم ولي الأمر ناقص'; return; }
     if(r.stage && stages.indexOf(bkAr(r.stage))<0){ r.state='err'; r.msg='المرحلة مش موجودة'; return; }
     if(r.subject && subjects.indexOf(bkAr(r.subject))<0){ r.state='err'; r.msg='المادة مش موجودة'; return; }
     const k = bkAr(r.name)+'|'+p.value;
@@ -585,11 +740,11 @@ function bkRender(){
   const go = cnt.ok+cnt.warn;
   const pill = (s)=>({ok:'<span class="pill">تمام</span>',warn:'<span class="pill warn">تنبيه</span>',dup:'<span class="pill warn">مكرر</span>',err:'<span class="pill bad">غلط</span>',skip:'<span class="pill">متجاهل</span>'}[s]);
   box.innerHTML = `
-    <div class="muted" style="margin:10px 0;">${rows.length} سطر: <b>${go}</b> جاهز، ${cnt.dup} مكرر، ${cnt.err} فيه غلط${cnt.skip?`، ${cnt.skip} متجاهل`:''}</div>
+    <div class="muted" style="margin:10px 0;">${rows.length} سطر: <b>${go}</b> جاهز، ${cnt.dup} مكرر، ${cnt.err} ناقص أو فيه غلط${cnt.skip?`، ${cnt.skip} متجاهل`:''}${cnt.err?`<div style="color:var(--critical);font-size:12px;margin-top:4px;">سطور محتاجة تصليح: ${rows.filter(r=>r.state==='err').map(r=>r.srcRow||'—').join('، ')}</div>`:''}${cnt.dup?`<div class="muted" style="font-size:12px;margin-top:2px;">المكرر مش هيتكتب، ومش بيتمسح منه حاجة.</div>`:''}</div>
     <div style="display:grid;gap:8px;">${rows.map((r,i)=>`
       <div class="bkRow ${r.state}" style="border:1px solid var(--line,#444);border-radius:10px;padding:8px;${r.state==='err'?'border-color:var(--critical);':''}${r.skip?'opacity:.5;':''}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-          <span>${pill(r.state)} <span class="muted">${r.msg?bkEsc(r.msg):''}</span></span>
+          <span>${pill(r.state)} <span class="muted">${r.srcRow?'سطر '+r.srcRow+' · ':''}${r.msg?bkEsc(r.msg):''}</span></span>
           <button type="button" class="btn sm" data-bk-skip="${i}">${r.skip?'رجّعه':'شيله'}</button>
         </div>
         <div class="row cols-2">
@@ -600,6 +755,7 @@ function bkRender(){
           <select data-bk="${i}" data-f="stage">${stOpt(r.stage)}</select>
           <select data-bk="${i}" data-f="subject">${sbOpt(r.subject)}</select>
         </div>
+        ${(r.extra && r.extra.length)?`<div class="muted" style="font-size:12px;margin-top:6px;">من الملف: ${r.extra.map(x=>bkEsc(x)).join(' · ')}</div>`:''}
       </div>`).join('')}</div>
     <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
       <button class="btn" type="button" id="bulkGoBtn" ${go?'':'disabled'}>سجّل ${go} طالب</button>
@@ -610,6 +766,20 @@ function bkRender(){
 function initBulkAdd(){
   const box = document.getElementById('bulkCard'); if(!box) return;
   BULK.rows = [];
+  var fbtn = document.getElementById('bulkFileBtn'), finp = document.getElementById('bulkFile');
+  if(fbtn && finp){
+    fbtn.addEventListener('click', function(){ finp.click(); });
+    finp.addEventListener('change', async function(){
+      var f = finp.files && finp.files[0]; if(!f) return;
+      var info = document.getElementById('bulkFileInfo');
+      try{ await bkLoadFile(f); }
+      catch(err){
+        if(info) info.textContent = '';
+        document.getElementById('bulkPreview').innerHTML = '<div class="errorBox">' + bkEsc(err && err.message ? err.message : 'مش قادر أقرا الملف') + '</div>';
+      }
+      finp.value = '';
+    });
+  }
   document.getElementById('bulkParseBtn').addEventListener('click', ()=>{
     BULK.rows = bkParse(document.getElementById('bulkText').value);
     if(BULK.rows.length>300){ BULK.rows = BULK.rows.slice(0,300); }
@@ -629,14 +799,28 @@ function initBulkAdd(){
       const btn = e.target; const send = BULK.rows.filter(r=>r.state==='ok'||r.state==='warn');
       if(!send.length) return;
       btn.disabled = true; btn.textContent = 'بيسجل...';
-      let res;
-      try{
-        res = await apiPost({ action:'addStudentsBulk', code: STATE.code,
-          students: send.map(r=>({ studentName:r.name.trim(), parentPhone:r.phone, stage:r.stage, subject:r.subject })) });
-      }catch(err){ res = { status:'error', message:'مفيش اتصال، جرب تاني' }; }
-      if(res.status!=='ok'){ btn.disabled=false; btn.textContent='سجّل '+send.length+' طالب';
-        document.getElementById('bulkResult').innerHTML = `<div class="errorBox">${bkEsc(res.message||'حصلت مشكلة')}</div>`; return; }
-      const R = res.result||{}; const a=(R.added||[]).length, s=(R.skipped||[]).length, er=(R.errors||[]).length;
+      const chunks = [];
+      for(let ci=0; ci<send.length; ci+=100) chunks.push(send.slice(ci, ci+100));
+      let added=0, skipped=0, errList=[];
+      for(let ci=0; ci<chunks.length; ci++){
+        if(chunks.length>1) btn.textContent = 'بيسجل... ' + (ci+1) + '/' + chunks.length;
+        let res;
+        try{
+          res = await apiPost({ action:'addStudentsBulk', code: STATE.code,
+            students: chunks[ci].map(r=>({ studentName:r.name.trim(), parentPhone:r.phone, stage:r.stage, subject:r.subject })) });
+        }catch(err){ res = { status:'error', message:'مفيش اتصال، جرب تاني' }; }
+        if(res.status!=='ok'){
+          btn.disabled=false; btn.textContent='سجّل '+send.length+' طالب';
+          var emsg = bkEsc(res.message||'حصلت مشكلة') + (added ? (' — اتسجل ' + added + ' طالب قبل ما يحصل') : '');
+          document.getElementById('bulkResult').innerHTML = '<div class="errorBox">' + emsg + '</div>';
+          await refreshData(); return;
+        }
+        const RR = res.result||{};
+        added += (RR.added||[]).length; skipped += (RR.skipped||[]).length;
+        errList = errList.concat(RR.errors||[]);
+      }
+      const R = { added: new Array(added), skipped: new Array(skipped), errors: errList };
+      const a=added, s=skipped, er=errList.length;
       BULK.rows=[]; document.getElementById('bulkText').value='';
       await refreshData();
       const nb = document.getElementById('bulkPreview');
@@ -867,6 +1051,12 @@ function renderStudents(){
     <div class="card" id="bulkCard">
       <h3>إضافة طلاب بالجملة</h3>
       <p class="muted">الصق قايمة الطلاب (سطر لكل طالب): الاسم، رقم ولي الأمر، المرحلة، والمادة لو حابب. ينفع تنسخها من إكسل أو واتساب.</p>
+      <div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="btn" type="button" id="bulkFileBtn">استيراد من ملف Excel أو CSV</button>
+        <input type="file" id="bulkFile" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
+        <span class="muted" id="bulkFileInfo" style="font-size:12px;"></span>
+      </div>
+      <p class="muted" style="font-size:12px;margin-top:-4px;">الملف ينفع يكون CSV أو Excel (xlsx). الأعمدة: اسم الطالب، رقم ولي الأمر، المرحلة، المادة. أي عمود زيادة بيتقرا وبيتعرض في المعاينة.</p>
       <textarea id="bulkText" rows="6" placeholder="أحمد محمود - 01012345678 - الصف الأول الإعدادي&#10;مريم خالد، 01112345678، الصف الثاني الإعدادي، العلوم" style="width:100%;"></textarea>
       <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
         <select id="bulkDefStage" style="flex:1;min-width:150px;"><option value="">مرحلة افتراضية (اختياري)</option>${stageOptions}</select>
