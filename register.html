@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0B0B0C" />
+<title>تسجيل طالب — EduPro</title>
+<style>
+  :root{
+    --bg:#0B0B0C; --card:#15151A; --card2:#1B1B21; --line:#26262E;
+    --ink:#F5F1E6; --muted:#9A9488; --gold:#C9A227; --gold-soft:rgba(201,162,39,.12);
+    --good:#3FA46A; --bad:#E06A5A;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI","Tahoma","Noto Kufi Arabic","Arial",sans-serif;
+    line-height:1.6;
+    padding:calc(18px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+  }
+  .wrap{max-width:640px;margin:0 auto}
+  header{margin-bottom:6px}
+  h1{font-size:24px;font-weight:800;margin:0 0 6px}
+  h1 .dot{color:var(--gold)}
+  .sub{color:var(--muted);font-size:13.5px;margin:0}
+  .rule{height:3px;width:52px;background:var(--gold);border-radius:99px;margin:13px 0 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:16px}
+  .card h2{font-size:16px;margin:0 0 4px}
+  .card .hint{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+  .seg{display:flex;gap:8px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:5px}
+  .seg button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--muted);
+    font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+  .seg button.on{background:var(--gold);color:#141414}
+  .list{margin-top:12px;display:flex;flex-direction:column;gap:8px;max-height:330px;overflow:auto;padding:2px}
+  .opt{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    border:1px solid var(--line);background:var(--card2);border-radius:12px;padding:12px 14px;cursor:pointer}
+  .opt .nm{font-weight:700;font-size:15px}
+  .opt .pr{color:var(--gold);font-weight:800;font-size:14.5px;white-space:nowrap}
+  .opt.on{border-color:var(--gold);background:var(--gold-soft)}
+  .opt .tick{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none}
+  .opt.on .tick{border-color:var(--gold);background:var(--gold)}
+  label{display:block;font-size:13.5px;color:var(--muted);margin:14px 0 6px}
+  label.first{margin-top:0}
+  input{width:100%;min-height:52px;padding:12px 14px;font-size:16px;background:var(--card2);color:var(--ink);
+    border:1px solid var(--line);border-radius:12px;font-family:inherit}
+  input:focus{outline:none;border-color:var(--gold)}
+  .pays{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .pay{flex:1 1 30%;min-width:120px;text-align:center;border:1px solid var(--line);background:var(--card2);
+    color:var(--ink);border-radius:12px;padding:13px 10px;font-family:inherit;font-size:14.5px;font-weight:700;cursor:pointer}
+  .pay.on{border-color:var(--gold);background:var(--gold-soft);color:var(--gold)}
+  .totalbar{position:sticky;bottom:0;margin-top:16px;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -6px 20px rgba(0,0,0,.35)}
+  .totalbar .lbl{font-size:12.5px;color:var(--muted)}
+  .totalbar .amt{font-size:22px;font-weight:800;color:var(--gold)}
+  button.send{min-height:54px;padding:0 22px;border:0;border-radius:14px;background:var(--gold);color:#141414;
+    font-family:inherit;font-size:16px;font-weight:800;cursor:pointer}
+  button.send:disabled{opacity:.55}
+  .msg{margin-top:14px;font-size:14px;border-radius:12px;padding:12px 14px;display:none}
+  .msg.err{display:block;background:rgba(224,106,90,.12);color:#F3B4AA;border:1px solid rgba(224,106,90,.35)}
+  .msg.ok{display:block;background:rgba(63,164,106,.12);color:#9FE0BB;border:1px solid rgba(63,164,106,.35)}
+  #result{display:none}
+  #result.show{display:block}
+  .done-head{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800}
+  .done-head .tick{width:28px;height:28px;border-radius:50%;background:rgba(63,164,106,.18);color:#9FE0BB;
+    display:flex;align-items:center;justify-content:center;font-size:15px}
+  .code-chip{display:inline-block;margin-top:14px;padding:8px 14px;border-radius:10px;background:var(--gold-soft);
+    border:1px solid rgba(201,162,39,.4);color:var(--gold);font-family:ui-monospace,Menlo,monospace;
+    font-size:18px;font-weight:800;letter-spacing:1px;direction:ltr}
+  .summary{margin-top:12px;font-size:14px;color:var(--muted);line-height:2}
+  .summary b{color:var(--ink)}
+  footer{margin-top:26px;text-align:center;color:var(--muted);font-size:12px}
+  .skeleton{color:var(--muted);font-size:14px;padding:8px 2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1 id="centerName">تسجيل طالب<span class="dot">.</span></h1>
+    <p class="sub" id="centerSub">اختار الباكدج أو المادة، شوف السعر، وابعت الطلب.</p>
+    <div class="rule"></div>
+  </header>
+
+  <div id="formArea">
+    <div class="card">
+      <h2>هتسجل إيه؟</h2>
+      <p class="hint">باكدج شامل كل المواد بسعر واحد، أو مادة واحدة بسعرها.</p>
+      <div class="seg">
+        <button id="segPkg" class="on" type="button">باكدج شامل</button>
+        <button id="segSub" type="button">مادة واحدة</button>
+      </div>
+      <div class="list" id="optList"><div class="skeleton">بيتحمّل…</div></div>
+    </div>
+
+    <div class="card">
+      <h2>بيانات ولي الأمر</h2>
+      <label class="first" for="f_parent">اسم ولي الأمر *</label>
+      <input id="f_parent" type="text" placeholder="مثال: محمد سامي" autocomplete="name" />
+      <label for="f_phone">رقم الموبايل *</label>
+      <input id="f_phone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="tel" />
+      <label for="f_student">اسم الطالب *</label>
+      <input id="f_student" type="text" placeholder="اسم الطالب" autocomplete="off" />
+    </div>
+
+    <div class="card">
+      <h2>طريقة الدفع</h2>
+      <p class="hint">الدفع بيتم بعد ما المركز يأكد التسجيل.</p>
+      <div class="pays" id="payList"></div>
+    </div>
+
+    <div class="msg" id="msg"></div>
+
+    <div class="totalbar">
+      <div>
+        <div class="lbl">الإجمالي</div>
+        <div class="amt" id="totalAmt">—</div>
+      </div>
+      <button class="send" id="btnSend" type="button">إرسال الطلب</button>
+    </div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="done-head"><span class="tick">✓</span> وصلنا طلبك</div>
+    <div class="code-chip" id="r_code">—</div>
+    <div class="summary" id="r_summary"></div>
+    <p class="sub" style="margin-top:12px;">المركز هيكلمك على الرقم اللي كتبته لتأكيد التسجيل والدفع.</p>
+  </div>
+
+  <footer>EduPro — تسجيل طالب</footer>
+</div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbySD79FBmgVl5lL_zzcuj_huadNkMfelIqpjKu8rLQOsArh8me6_H5eG6U6ZRfixUuG/exec';
+const $ = id => document.getElementById(id);
+
+let CODE = '';
+let DATA = null;
+let KIND = 'باكدج';
+let CHOICE = null;
+let PAY = '';
+
+function readCode(){
+  const h = decodeURIComponent((location.hash || '').replace(/^#/, '')).trim();
+  if(h) return h;
+  try { return (new URLSearchParams(location.search).get('c') || '').trim(); } catch(e){ return ''; }
+}
+function money(n){ return Number(n || 0).toLocaleString('en-US'); }
+function showMsg(kind, text){
+  const m = $('msg');
+  m.className = 'msg ' + kind;
+  m.textContent = text;
+}
+function clearMsg(){ $('msg').className = 'msg'; $('msg').textContent = ''; }
+
+function currentList(){
+  if(!DATA) return [];
+  return KIND === 'باكدج' ? (DATA.packages || []) : (DATA.subjects || []);
+}
+function renderList(){
+  const list = currentList();
+  const el = $('optList');
+  if(!list.length){
+    el.innerHTML = '<div class="skeleton">مفيش خيارات متاحة حاليًا — كلّم المركز.</div>';
+    CHOICE = null;
+  } else {
+    el.innerHTML = list.map(function(o, i){
+      const on = CHOICE && CHOICE.name === o.name ? ' on' : '';
+      return '<div class="opt' + on + '" data-i="' + i + '">'
+        + '<span class="tick"></span>'
+        + '<span class="nm">' + o.name + '</span>'
+        + '<span class="pr">' + money(o.price) + ' ج.م</span>'
+        + '</div>';
+    }).join('');
+    Array.from(el.querySelectorAll('.opt')).forEach(function(node){
+      node.addEventListener('click', function(){
+        const o = list[Number(node.getAttribute('data-i'))];
+        CHOICE = o;
+        clearMsg();
+        renderList();
+        updateTotal();
+      });
+    });
+  }
+  updateTotal();
+}
+function updateTotal(){
+  $('totalAmt').textContent = CHOICE ? money(CHOICE.price) + ' ج.م' : '—';
+}
+function renderPays(){
+  const el = $('payList');
+  const list = (DATA && DATA.payments) || [];
+  el.innerHTML = list.map(function(p){
+    return '<button class="pay' + (PAY === p ? ' on' : '') + '" type="button" data-p="' + p + '">' + p + '</button>';
+  }).join('');
+  Array.from(el.querySelectorAll('.pay')).forEach(function(b){
+    b.addEventListener('click', function(){
+      PAY = b.getAttribute('data-p');
+      clearMsg();
+      renderPays();
+    });
+  });
+}
+function setKind(k){
+  KIND = k;
+  CHOICE = null;
+  $('segPkg').className = (k === 'باكدج') ? 'on' : '';
+  $('segSub').className = (k === 'مادة') ? 'on' : '';
+  clearMsg();
+  renderList();
+}
+
+async function load(){
+  CODE = readCode();
+  if(!CODE){
+    $('optList').innerHTML = '<div class="skeleton">اللينك ناقص كود المركز.</div>';
+    return;
+  }
+  try{
+    const res = await fetch(API_URL + '?pub=' + encodeURIComponent(CODE) + '&_t=' + Date.now(), {cache:'no-store'}).then(r=>r.json());
+    if(!res || res.status !== 'ok'){
+      $('optList').innerHTML = '<div class="skeleton">' + ((res && res.message) || 'تعذر تحميل البيانات') + '</div>';
+      return;
+    }
+    DATA = res.result;
+    $('centerName').innerHTML = (DATA.center.name || 'تسجيل طالب') + '<span class="dot">.</span>';
+    $('centerSub').textContent = 'اختار الباكدج أو المادة، شوف السعر، وابعت الطلب.';
+    renderPays();
+    renderList();
+  }catch(err){
+    $('optList').innerHTML = '<div class="skeleton">تعذر الاتصال بالسيرفر: ' + err.message + '</div>';
+  }
+}
+
+async function send(){
+  clearMsg();
+  const parent = $('f_parent').value.trim();
+  const phone = $('f_phone').value.trim();
+  const student = $('f_student').value.trim();
+  if(!CHOICE){ showMsg('err', KIND === 'باكدج' ? 'اختار الباكدج الأول' : 'اختار المادة الأول'); return; }
+  if(!parent){ showMsg('err', 'اكتب اسم ولي الأمر'); $('f_parent').focus(); return; }
+  if(!phone){ showMsg('err', 'اكتب رقم الموبايل'); $('f_phone').focus(); return; }
+  if(!student){ showMsg('err', 'اكتب اسم الطالب'); $('f_student').focus(); return; }
+  if(!PAY){ showMsg('err', 'اختار طريقة الدفع'); return; }
+
+  const btn = $('btnSend');
+  btn.disabled = true;
+  btn.textContent = 'بيبعت…';
+  try{
+    const res = await fetch(API_URL, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({
+        action:'submitRegistration', code: CODE,
+        parentName: parent, phone: phone, studentName: student,
+        kind: KIND, choice: CHOICE.name, payment: PAY
+      })
+    }).then(r=>r.json());
+
+    if(!res || res.status !== 'ok'){
+      showMsg('err', (res && res.message) || 'حصل خطأ — جرّب تاني');
+      return;
+    }
+    const r = res.result || {};
+    $('r_code').textContent = r.regCode || '—';
+    $('r_summary').innerHTML =
+      '<b>' + (r.studentName || student) + '</b><br>'
+      + (r.kind || KIND) + ': <b>' + (r.choice || CHOICE.name) + '</b><br>'
+      + 'السعر: <b>' + money(r.price || CHOICE.price) + ' ج.م</b><br>'
+      + 'طريقة الدفع: <b>' + (r.payment || PAY) + '</b><br>'
+      + 'ولي الأمر: <b>' + parent + '</b> — ' + phone;
+    $('formArea').style.display = 'none';
+    $('result').classList.add('show');
+    window.scrollTo(0, 0);
+  }catch(err){
+    showMsg('err', 'تعذر الاتصال بالسيرفر: ' + err.message);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = 'إرسال الطلب';
+  }
+}
+
+$('segPkg').addEventListener('click', ()=>setKind('باكدج'));
+$('segSub').addEventListener('click', ()=>setKind('مادة'));
+$('btnSend').addEventListener('click', send);
+load();
+</script>
+</body>
+</html>
