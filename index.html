@@ -467,30 +467,22 @@ async function boot(){
   STATE.code = code;
   const cached = cacheLoad();
   if(cached && cached.center){ STATE.data = cached; showApp(); }   // فتح فوري بآخر بيانات محفوظة
-  // 1) التحميل السريع والكامل بيتبعتوا مع بعض (متوازي) عشان مفيش انتظار متسلسل
+  // 1) التحميل السريع والكامل بيتبعتوا مع بعض، وأول واحد فيهم يوصل بيرسم الصفحة فورًا
+  let shown = false;
+  const applyData = function(result){
+    STATE.data = result;
+    if(!shown){ shown = true; showApp(); } else { renderAll(); }
+    try{ cacheSave(); }catch(e){}
+  };
+  const lightPromise = apiGet({ code, light: 1 }).catch(function(){ return null; });
   const fullPromise = apiGet({ code }).catch(function(){ return null; });
-  try{
-    const light = await apiGet({ code, light: 1 });
-    if(light && light.status === 'ok'){
-      STATE.data = light.result;
-      showApp();
-      cacheSave();
-    } else if(!cached){
-      showLoginError((light && light.message) || 'حدث خطأ');
-      return;
-    }
-  }catch(err){
-    if(!cached) showLoginError('تعذر الاتصال بالسيرفر: ' + err.message);
+  lightPromise.then(function(r){ if(r && r.status === 'ok' && !shown) applyData(r.result); });
+  fullPromise.then(function(r){ if(r && r.status === 'ok') applyData(r.result); });
+  const settled = await Promise.all([lightPromise, fullPromise]);
+  if(!shown && !cached){
+    const first = settled.filter(function(x){ return x && x.status !== 'ok'; })[0];
+    showLoginError((first && first.message) || 'تعذر الاتصال بالسيرفر');
   }
-  // 2) باقي البيانات (حضور، تقييمات، درجات، مستحقات) بتيجي بعدين من غير ما تعطّل الفتح
-  try{
-    const full = await fullPromise;
-    if(full && full.status === 'ok'){
-      STATE.data = full.result;
-      cacheSave();
-      renderAll();
-    }
-  }catch(e){}
 }
 function showApp(){
   document.getElementById('loginScreen').classList.add('hidden');
