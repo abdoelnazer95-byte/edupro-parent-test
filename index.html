@@ -275,6 +275,7 @@
     <nav class="tabs" id="mainTabs">
       <button data-tab="overview" class="active">نظرة عامة</button>
       <button data-tab="students">الطلاب</button>
+      <button data-tab="registrations">طلبات تسجيل</button>
       <button data-tab="attendance">الحضور</button>
       <button data-tab="scan">حضور بالـQR</button>
       <button data-tab="evaluations">التقييمات</button>
@@ -303,6 +304,7 @@
 
     <section id="tab-overview"></section>
     <section id="tab-students" class="hidden"></section>
+    <section id="tab-registrations" class="hidden"></section>
     <section id="tab-attendance" class="hidden"></section>
     <section id="tab-scan" class="hidden">
       <div class="card">
@@ -497,7 +499,7 @@ async function refreshData(){
 
 // كل تاب بيترسم لما يتفتح بس — بدل ما نرسم ٨ تابات في كل تحديث
 const TAB_RENDER = {
-  overview: renderOverview, students: renderStudents, attendance: renderAttendance,
+  overview: renderOverview, students: renderStudents, registrations: renderRegistrations, attendance: renderAttendance,
   scan: renderScan, evaluations: renderEvaluations, grades: renderGrades, dues: renderDues,
   comms: renderComms, payroll: renderPayroll, settings: renderSettings
 };
@@ -1008,6 +1010,8 @@ function groupByStage(list, stageOf){
     .sort((a,b)=> (stageRank(a)-stageRank(b)) || a.localeCompare(b,'ar'))
     .map(st=>({stage:st, items:groups[st]}));
 }
+
+function renderRegistrations(){ return renderRegistrationsImpl(); }
 
 function renderStudents(){
   const d = STATE.data;
@@ -2729,5 +2733,6 @@ function renderGrpMembers(gid){
 }
 
 </script>
+<script src="registrations.js"></script>
 </body>
 </html>
