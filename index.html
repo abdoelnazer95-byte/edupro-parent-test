@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>بوابة إدارة المركز — EduPro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="dns-prefetch" href="https://script.googleusercontent.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700;800&family=Tajawal:wght@400;500;700&family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -465,18 +467,29 @@ async function boot(){
   STATE.code = code;
   const cached = cacheLoad();
   if(cached && cached.center){ STATE.data = cached; showApp(); }   // فتح فوري بآخر بيانات محفوظة
+  // 1) تحميل سريع: بيانات المركز والطلبات بس، عشان الصفحة تفتح بسرعة
   try{
-    const res = await apiGet({ code });
-    if(res.status !== 'ok'){
-      if(!cached) showLoginError(res.message || 'حدث خطأ');
+    const light = await apiGet({ code, light: 1 });
+    if(light && light.status === 'ok'){
+      STATE.data = light.result;
+      showApp();
+      cacheSave();
+    } else if(!cached){
+      showLoginError((light && light.message) || 'حدث خطأ');
       return;
     }
-    STATE.data = res.result;
-    showApp();
-    cacheSave();
   }catch(err){
     if(!cached) showLoginError('تعذر الاتصال بالسيرفر: ' + err.message);
   }
+  // 2) باقي البيانات (حضور، تقييمات، درجات، مستحقات) بتيجي بعدين من غير ما تعطّل الفتح
+  try{
+    const full = await apiGet({ code });
+    if(full && full.status === 'ok'){
+      STATE.data = full.result;
+      cacheSave();
+      renderAll();
+    }
+  }catch(e){}
 }
 function showApp(){
   document.getElementById('loginScreen').classList.add('hidden');
