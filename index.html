@@ -467,7 +467,8 @@ async function boot(){
   STATE.code = code;
   const cached = cacheLoad();
   if(cached && cached.center){ STATE.data = cached; showApp(); }   // فتح فوري بآخر بيانات محفوظة
-  // 1) تحميل سريع: بيانات المركز والطلبات بس، عشان الصفحة تفتح بسرعة
+  // 1) التحميل السريع والكامل بيتبعتوا مع بعض (متوازي) عشان مفيش انتظار متسلسل
+  const fullPromise = apiGet({ code }).catch(function(){ return null; });
   try{
     const light = await apiGet({ code, light: 1 });
     if(light && light.status === 'ok'){
@@ -483,7 +484,7 @@ async function boot(){
   }
   // 2) باقي البيانات (حضور، تقييمات، درجات، مستحقات) بتيجي بعدين من غير ما تعطّل الفتح
   try{
-    const full = await apiGet({ code });
+    const full = await fullPromise;
     if(full && full.status === 'ok'){
       STATE.data = full.result;
       cacheSave();
